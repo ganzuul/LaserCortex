@@ -47,16 +47,27 @@ a documented bug-class into a CI-checkable invariant.
 
 ---
 
-## Implementation status (ple-io 7553e03)
+## Implementation status (ple-io 7553e03; Sprint 1 corrections 2026-09-24)
 
-The aggregation side of this design is now a SHIPPABLE DRAFT: `pleio/lse_triton.py`
-implements the certified tile-culled LSE combine in Triton (row runner-up gap with tie
-handling, tile-min/tile-max regime tests, full online combine in registers). Its
-correctness contract cites these theorems: max/uniform tiles are certified by
-`lse_max_regime_bound` (dropped terms < e^-20); full tiles perform the same arithmetic
-`lseFin_shift` specifies. Not bit-exact vs torch.logsumexp by design — the tolerance is
-the theorem's bound. Measured: beats even torch.logsumexp on all distributions
-(2.3-5.8x at 32768x64), the eager path's per-expert host syncs are gone.
+The aggregation side of this design is a SHIPPABLE DRAFT: `pleio/lse_triton.py`
+implements the tile-culled LSE combine in Triton (row runner-up gap with **ties forced
+to 0**, tile-MIN gap for MAX, **full row range** for UNIFORM, full online combine in
+registers). Correctness contract: max tiles cite `lse_max_regime_bound` (dropped terms
+< e^-20); uniform tiles are the one uncertified form (caller budget = row range, audit
+§2.1); full tiles perform the arithmetic `lseFin_shift` specifies. Not bit-exact vs
+torch.logsumexp by design — the tolerance is the theorem's bound. Measured: beats
+torch.logsumexp on the bench distributions (2.3-5.8x at 32768x64); the eager path's
+per-expert host syncs are gone.
+
+**Superseded wording in 418dfd3 / 7553e03** (do not restate):
+
+* “tile-min/**tile-max** regime tests” — UNIFORM must use full **row range**, not
+  runner-up gap (a small gap does not bound the tail; `[0,0,-100,-100]`).
+* “runner-up gap with tie handling” as a property of the **eager** path — pre–Sprint 1
+  `TiledDispatch` masked all max ties and reported gap to the next *distinct* value;
+  only the Triton kernel had `n_max > 1 → 0` until 2026-09-24.
+* “adversarial cases pass” as covering the uniform counterexample — the first-draft
+  suite tested near-tie/duplicate-max for MAX only.
 
 Trust boundary, disclosed: the MATH is Lean-certified; the KERNEL's correctness story is
 the Triton compiler + CI differential tests within the theorem's budget. The FFN-side
