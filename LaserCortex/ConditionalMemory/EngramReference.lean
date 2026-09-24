@@ -34,6 +34,29 @@ questions raised in `GramDictionary.lean`:
    is centered softplus (review §4 fix); SPEC.md §4 reconciles.
 
 ## F. PLE-I/O formulation (bottom) — assembly of the certified pieces
+
+## Certified here (exact statements)
+- Reference fold semantics: `tokAt`/`refHash`/`refWindow`/`truncWindow` definitions;
+  `xor_swap` (XOR-mix commutativity); pad-vs-truncate head divergence and interior
+  agreement (witnessed `example`s).
+- **Locality (R1):** `refHash_congr_one_edit` — an edit at q₀ changes no hash outside
+  [q₀, q₀+n−1].
+- **Table reconstruction (Computed):** `v41_table_recon` — reference prime search
+  reproduces V4.1's `engram_num_embeddings` exactly (`native_decide` + Python twin;
+  CLAIMS CM-25).
+- Production gate bounds: `gate_range` (0 < σ < 1).
+
+## Measured, not formalized
+- General (non-witnessed) index proof that interior windows always agree — the
+  property-test in the executable spec carries it; the Lean side has examples only.
+
+## NOT proved here
+- **"Collision-free by construction" for the XOR fold (CLAIMS CM-19).** The §F prose
+  below asserts joint-key injectivity once ∏p_h covers the mix; the *contract* is
+  proved in `AddressingContract.jointAddr_inj` and discharged for the *positional*
+  `gramVal`, but V4.1's actual XOR fold has no `xorFold_inj`/`xorFold_bound` yet
+  (roadmap R5). Cite CM-18/CM-19, never CM-17, for the reference fold.
+- Sufficiency of anchored-window membership (needs chaining; R3, `SpectrumOrder.lean`).
 -/
 
 namespace LaserCortex.ConditionalMemory.EngramReference
@@ -167,29 +190,32 @@ theorem gate_range (x : ℝ) : 0 < gate x ∧ gate x < 1 := by
     have h : 1 < 1 + Real.exp (-x) := by have := Real.exp_pos (-x); linarith
     exact (div_lt_one (by positivity)).mpr (by linarith)
 
-/-! ## F. PLE-I/O formulation — the certified assembly
+/-! ## F. PLE-I/O formulation — the certified assembly (status brackets; CLAIMS CM-xx)
 
-* **Content addressing.** `jointKey` = the vector of head residues. The
-  reference's pairwise-coprime primes + CRT make the joint vector determine
-  `mix` exactly whenever `mix < Π_h p_h` — with 8 heads × ~2^24 (≈ 2^192)
-  above any int64 product, **collision-free by construction**: the formal
-  ground for the paper's "deterministic addressing" claim and our delta-table
-  write keys (general CRT theorem: roadmap R5; numeric twin in ple_io.py).
+* **Content addressing.** `jointKey` = the vector of head residues. The reference's
+  pairwise-coprime primes + CRT make the joint vector determine `mix` exactly whenever
+  `mix < Π_h p_h` — with 8 heads × ~2^24 (≈ 2^192) above any int64 product.
+  **[Hypothesized for the XOR fold — CLAIMS CM-19.]** The CRT *contract* is proved
+  (`AddressingContract.jointAddr_inj`, CM-18) and discharged for the *positional*
+  `gramVal` only; V4.1's actual XOR fold has no `xorFold_inj`/`xorFold_bound` yet
+  (roadmap R5), so "collision-free by construction" is **not** a theorem about the
+  reference fold. Cite CM-18/CM-19 for joint addressing, never as bare Proved.
 * **Delta state.** `DeltaState` reuses `GramDictionary.Table` over joint keys;
-  commits form a bag (`writes_perm`), rates are centered-softplus (review §4),
-  base-table reads on disjoint support are untouched (`noInterference`),
-  written keys read back (`selfPresence`).
+  commits form a bag (`writes_perm`, Proved), rates are centered-softplus (review §4),
+  base-table reads on disjoint support are untouched (`noInterference`, Proved),
+  written keys read back (`selfPresence`, Proved). [Proved, CM-20]
 * **Edit cost.** `refHash_congr_one_edit` ⇒ an edit commits ≤ n new keys per
   (order, head, layer): qwen4exp-style orders{2,3}·8 heads ⇒ ≤ 40 keys/layer;
-  V4.1 orders{2,3,4}·8 heads ×2 layers ⇒ ≤ 72/layer, 144 total. R1 done.
-* **Writer convention.** Use the reference PAD-FILL (interior agreement
-  `interior_windows_agree` + head padding) — anchored-window membership from
-  the executable spec then applies verbatim, and offset-0 needles resolve by
-  construction (R2 closed).
+  V4.1 orders{2,3,4}·8 heads ×2 layers ⇒ ≤ 72/layer, 144 total. R1 done. [Proved, CM-21]
+* **Writer convention.** Use the reference PAD-FILL (interior-agreement examples +
+  head padding) — anchored-window membership from the executable spec then applies
+  verbatim, and offset-0 needles resolve by construction (R2 closed at the window-
+  convention level; sufficiency still needs chaining, CM-22/CM-23).
 -/
 
-/-- Joint head-vector write key (the CRT content address; R5 formalizes the
-injectivity bound below Π p_h). -/
+/-- Joint head-vector write key (the CRT content address). Injectivity below Π p_h for
+the XOR fold is roadmap R5 — **Hypothesized, not proved**; see CLAIMS CM-19 and the §F
+status note above. -/
 def jointKey (n : ℕ) (mult : ℕ → ℕ) (ps : List ℕ) (pad : ℕ) (l : List ℕ) (i : ℕ) :
     List ℕ := ps.map fun p => refHash n mult p pad l i
 

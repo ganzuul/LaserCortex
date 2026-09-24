@@ -16,19 +16,34 @@ machinery, that the aggregation side of an expert is **coherent for free** in ex
 | **top-k selection** (MoE routing) | **no** | 2 of 6 selections differ |
 
 The architectural consequence, recorded there: **dense (no selection) + LSE (associative aggregation)
-⇒ coherent composition ⇒ a 4-gram key is faithful with no stored bracketing.** That supersedes the
-32 MB sign table considered in §11.4 — no table is needed for the aggregation.
+⇒ coherent composition ⇒ a 4-gram key evaluates bracket-independently with no stored bracketing.**
+("Faithful" is retired as a claim word: LSE is symmetric and lossy — it discards positional order
+and individual magnitudes — so collision-free or order-preserving retrieval is a *different*
+property, formalised only for the positional fold under `m ≥ V^w`, see CLAIMS CM-04 /
+`GramDictionary.gramKey_inj`.) That supersedes the 32 MB sign table considered in §11.4 — no table
+is needed for the aggregation.
+
+**Claimed-vs-proved register:** every substantive claim below has a row in
+`ple-io/docs/CLAIMS.md` (CM-01…CM-10). Prose in this header cites those rows; anything not
+cited there is Not formalized.
 
 **This file is Lean-first: it fixes the semantics before any model is built**, per the corpus's
 standing rule that new features requiring formal semantics are formalised first. The content is
 
-* `lse` and its **associativity** (`lse_append`) — the coherence the expert relies on;
-* the **pentagon** (`lse_pentagon`): all five bracketings of four arguments agree, which *is* the
-  pentagonator's coherence condition for the aggregation;
-* `sp_eq_lse` and `centered_eq_lse_sub_origin`, tying the corpus's `YSystem.sp` to LSE so the
-  "commutator/associator are two projections of one monoid" reading is a theorem, not prose;
-* and the **boundary**, formalised rather than asserted: `topk_selection_not_associative`, a discrete
-  witness that `top-k` selection is *not* bracket-invariant.
+* `lse` and its **associativity** (`lse_append`) — the coherence the expert relies on (CM-01);
+* the **pentagon** (`lse_pentagon`): all five bracketings of four arguments agree — the
+  **associahedron K₄** coherence condition for the aggregation (CM-02). This is *not* the
+  Y-system statement `S⁵ = id` of `YSystem.lean` (CM-11/CM-12); K₄ and the period-5 orbit are
+  different objects and are kept apart on purpose;
+* `sp_eq_lse` and `centered_eq_lse_sub_origin`, tying the corpus's `YSystem.sp` to LSE: softplus
+  *is* arity-2 LSE (CM-05). The honest algebraic reading is **commutative semigroup** on
+  nonempty lists (monoid requires adjoining −∞); the stronger "two projections of one monoid"
+  prose is Not formalized and has been removed;
+* and the **boundary**, formalised rather than asserted: `pairwise_winners_ne_global_top2`
+  (formerly `topk_selection_not_associative`, deprecated alias retained) — a discrete witness
+  that *fixed per-group quota* selection differs from *global* selection (CM-03). It does **not**
+  prove that candidate-merging TopK is non-associative, nor that dense routing is a mathematical
+  necessity; those stronger readings are Not formalized.
 
 **Deliberately NOT here, and why.** A `Sinkhorn` definition and its non-associativity belong to
 **roadmap R6** (`GramDictionary.lean:52-66`, *"deliberately NOT assumed"*). Writing a Sinkhorn
@@ -78,11 +93,12 @@ theorem lse_singleton (x : ℝ) : lse [x] = x := by
   unfold lse
   simp [Real.log_exp]
 
-/-- **THE COHERENCE THEOREM — LSE is associative.**
+/-- **THE COHERENCE THEOREM — LSE is associative (CLAIMS CM-01).**
 
 `lse (xs ++ ys) = lse [lse xs, lse ys]`: the aggregation does not care how its arguments are grouped.
-This is the *entire* reason a dense LSE expert needs no stored bracketing, and it is why §11.5's
-"4-gram key is faithful for the aggregation" is a consequence rather than an assumption.
+This is the *entire* reason a dense LSE expert needs no stored bracketing. What it buys is
+**bracket-independent (tree-invariant) evaluation** — not "faithfulness" in any injective or
+order-preserving sense (CLAIMS CM-04); LSE remains symmetric and lossy.
 
 It is also the exact form of the logsumexp decomposition: `exp (lse xs) = Σ exp xs` on each side, so
 the identity reduces to associativity of addition. -/
@@ -96,9 +112,14 @@ theorem lse_append {xs ys : List ℝ} (hx : xs ≠ []) (hy : ys ≠ []) :
   simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero,
     Real.exp_log hx', Real.exp_log hy']
 
-/-- **Softplus is the 2-ary LSE.** `YSystem.sp` (`YSystem.lean:63`) is not an independent primitive
-alongside softmax — it is LSE at arity 2. This is what makes the corpus's "softplus = commutator,
-softmax = associator" pairing *two projections of one monoid*. -/
+/-- **Softplus is the 2-ary LSE (CLAIMS CM-05).** `YSystem.sp` (`YSystem.lean:63`) is not an
+independent primitive alongside softmax — it is LSE at arity 2.
+
+Honest scope: this *identifies* softplus with a specific LSE instance; it does **not** by itself
+make "softplus = commutator, softmax = associator" a theorem. LSE on nonempty ℝ-lists forms a
+**commutative semigroup**; a monoid structure requires adjoining the identity −∞, which this file
+deliberately does not use (`lse [] = Real.log 0 = 0` is *not* that identity). The stronger
+"two projections of one monoid" prose is Not formalized (CLAIMS CM-05). -/
 theorem sp_eq_lse (x : ℝ) : YSystem.sp x = lse [x, 0] := by
   unfold lse YSystem.sp
   simp [Real.exp_zero, add_comm]
@@ -136,13 +157,16 @@ theorem lse_split_1_3 (a b c d : ℝ) : lse [a, b, c, d] = lse [a, lse [b, c, d]
 theorem lse_split_2_2 (a b c d : ℝ) : lse [a, b, c, d] = lse [lse [a, b], lse [c, d]] :=
   lse_append (xs := [a, b]) (ys := [c, d]) (by simp) (by simp)
 
-/-- **THE PENTAGON.** All five bracketings of four arguments agree, stated flat-first so each follows
-from `lse_append` by splitting the same four-element list differently.
+/-- **THE PENTAGON (CLAIMS CM-02).** All five bracketings of four arguments agree, stated flat-first
+so each follows from `lse_append` by splitting the same four-element list differently.
 
-This *is* the pentagonator's coherence condition for an LSE aggregation: the associahedron `K₄` has
-five vertices, one per bracketing, and coherence means they agree. Because it holds, the pentagonator
-**defect is the identity** for this expert — nothing to store, no sign to predict. That is the Lean
-statement of §11.5's conclusion and the reason §11.4's sign table is unnecessary. -/
+Scope: this is the **associahedron K₄** coherence condition for an LSE *aggregation* — five
+vertices, one per bracketing, all equal. Because it holds, the aggregation's bracketing defect is
+the identity: nothing to store, no sign to predict; that is why §11.4's sign table is unnecessary.
+
+**Not this theorem:** the Y-system statement `S⁵ = id` / `T⁵ = id` (`YSystem.lean`, CLAIMS
+CM-11/CM-12) is a period-5 orbit of a *dynamical map*, a different object from K₄ bracket
+coherence. Conflating the two is the error audit §1.5 corrects; they are kept apart here. -/
 theorem lse_pentagon (a b c d : ℝ) :
     lse [a, b, c, d] = lse [lse [lse [a, b], c], d] ∧
     lse [a, b, c, d] = lse [lse [a, lse [b, c]], d] ∧
@@ -179,7 +203,10 @@ variable {n R : Type*} [Fintype n] [DecidableEq n] [Semiring R]
 open Matrix
 
 /-- An affine map carried as a pair `(A, b)`. **Data-dependent `A` and `b` are allowed** — that is the
-point: the law below is associative whatever they are. -/
+point: the law below is associative whatever they are. **Architectural hypothesis (CLAIMS CM-06,
+audit §1.4):** the coefficients must be *emitted prior to* the scan reduction tree. If `A`/`b` are
+recomputed from intermediate activation trajectories, reassociation changes the inputs to the
+coefficient generators and the theorem no longer applies to the runtime scan. -/
 abbrev ScanPair (n R : Type*) [Fintype n] [DecidableEq n] [Semiring R] :=
   Matrix n n R × (n → R)
 
@@ -200,12 +227,14 @@ theorem scanAct_scanComp (g f : ScanPair n R) (x : n → R) :
   rw [Matrix.mulVec_add, Matrix.mulVec_mulVec]
   abel
 
-/-- **THE COHERENCE OF THE COMPOSITION LAW.** `scanComp` is associative with **fully data-dependent** `A`
-and `b`, and as an *identity in a semiring* rather than an approximation — no float caveat, unlike every
-measurement in roadmap §11.5–§11.7.
+/-- **THE COHERENCE OF THE COMPOSITION LAW (CLAIMS CM-06).** `scanComp` is associative with
+**fully data-dependent** `A` and `b`, and as an *identity in a semiring* rather than an
+approximation — no float caveat, unlike every measurement in roadmap §11.5–§11.7.
 
-This is the Lean form of §11.7's design answer: correctness of the composition is a property of the LAW,
-so the data-dependence can stay. -/
+Scope: this is a statement about *fixed* carried pairs composed by the law. The runtime
+qualification lives in `ScanPair`'s docstring: coefficients must be generated before the scan
+reduction tree; reassociation with coefficients recomputed from intermediate states is outside
+the theorem (audit §1.4). -/
 theorem scanComp_assoc (h g f : ScanPair n R) :
     scanComp (scanComp h g) f = scanComp h (scanComp g f) := by
   obtain ⟨Ah, bh⟩ := h
@@ -252,17 +281,34 @@ which is the shape MoE routing has (the pairs stand in for groups). -/
 def hierTop2 (s : Fin 4 → ℚ) : Finset (Fin 4) :=
   ({if s 0 < s 1 then 1 else 0, if s 2 < s 3 then 3 else 2} : Finset (Fin 4))
 
-/-- **Top-k selection is NOT associativity-invariant.** On the scores `(5,4,3,0)` the flat top-2 is
-`{0,1}` while the hierarchical selection gives `{0,2}`: element `1` is second overall yet never wins
-its group, so the grouping changes the *chosen set*.
+/-- **Fixed-group-quota selection ≠ global selection (CLAIMS CM-03).**
+On the scores `(5,4,3,0)` the flat top-2 is `{0,1}` while the hierarchical (per-group) selection
+gives `{0,2}`: element `1` is second overall yet never wins its group, so the grouping changes the
+*chosen set*.
 
-This is the formal boundary on the unified pentagonator expert. LSE makes the aggregation coherent
-(the theorems above); **selection is discrete and no smoothing removes it**, so an expert whose routing
-performs a top-k choice is not representable as a bracket-free 4-gram. Removing the selection — the
-dense architecture of §11.3 — is what lets the coherence theorems above apply. -/
-theorem topk_selection_not_associative :
+**What this does NOT prove.** The historical name `topk_selection_not_associative` overstated the
+result and is retained only as a deprecated alias. Specifically:
+
+* it is a witness that *these two policies* disagree, not a counterexample to associativity of a
+  specified binary top-k operator — with a deterministic total tie-break, candidate-merging TopK
+  satisfies `TopK(A ∪ B) = TopK(TopK(A) ∪ TopK(B))`;
+* it does **not** establish that dense (selection-free) routing is a *mathematical necessity* for
+  coherence. Removing selection is an architecture choice that lets CM-01/CM-02 apply to the
+  mixture; the necessity claim is Not formalized (audit §1.1).
+
+This is the formal boundary on the unified pentagonator expert in the narrow sense above: LSE makes
+the aggregation coherent; a discrete quota choice is a different mechanism and this theorem records
+where the two part ways. -/
+theorem pairwise_winners_ne_global_top2 :
     ∃ s : Fin 4 → ℚ, flatTop2 s ≠ hierTop2 s :=
   ⟨![5, 4, 3, 0], by native_decide⟩
+
+/-- Deprecated alias: the old name claimed non-associativity of top-k in general; the theorem only
+witnesses fixed-group-quota ≠ global top-2 (CLAIMS CM-03). Use `pairwise_winners_ne_global_top2`. -/
+@[deprecated pairwise_winners_ne_global_top2 (since := "2026-09-24")]
+theorem topk_selection_not_associative :
+    ∃ s : Fin 4 → ℚ, flatTop2 s ≠ hierTop2 s :=
+  pairwise_winners_ne_global_top2
 
 /-! ## The regime decomposition: certified truncation of the aggregation
 

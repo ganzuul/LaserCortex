@@ -17,18 +17,22 @@ result here is the machine-checked counterexample that kills it
 rotations nor reversals of each other. Any sufficiency theorem must therefore
 carry a connectivity/degree hypothesis, and R3's job is to find the sharp one.
 
-## Certified here (`sorry`-free, no axioms beyond Mathlib's three)
+## Certified here (`sorry`-free, no axioms beyond Mathlib's three; CLAIMS CM-22…CM-24)
 
 - `edges_cons`, `edges_append` — the **SEAM LAW**: chaining two fragments adds
   *exactly one* ordered boundary edge to the bag. This is the precise form of the
   "commutativity/associativity" claim in the roadmap: the bag channel is
   commutative *within* a fragment, and the entire order content of a concatenation
-  lives in the single seam edge.
+  lives in the single seam edge. [CM-24]
 - `edges_length`, `edgeBag_card` — length recovery: |edges| + 1 = |s| for s ≠ [].
 - `allWindows_present_not_contiguous` — the **decoy theorem**, machine-checked
   (upgrades the R2 assertion in `reference/ple_io.py` from experiment to proof).
+  [CM-23, Proved-false of the naive hope]
 - `edgeBag_does_not_determine_order` — the **counterexample**, i.e. the negative
-  control on R3's own statement.
+  control on R3's own statement. [CM-22, Proved-false]
+
+## Measured, not formalized
+- Numeric decoy searches beyond the two hand witnesses (executable spec).
 
 ## NOT yet certified (next session — stated here so it cannot be quietly assumed)
 
@@ -37,6 +41,8 @@ For a sequence whose 2-gram digraph is a *simple path* (every value has out-degr
 start. The counterexample below shows the degree hypothesis is not removable; the
 connectivity hypothesis is expected to be needed too. This is the sufficiency
 direction, and `edgeBag_card` + `edges_append` above are its intended lemmas.
+
+Register: `ple-io/docs/CLAIMS.md`.
 -/
 
 namespace SpectrumOrder

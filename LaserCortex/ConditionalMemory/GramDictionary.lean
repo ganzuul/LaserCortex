@@ -18,17 +18,29 @@ EOS = 248044; `ple.layers = [1]`. Note V² ≈ 6×10¹⁰ ≫ m: order-2 buckets
 collide ~3000-way **by design** — disambiguation is multi-head (CRT
 hypothesis certified below; full joint-injectivity is roadmap R5).
 
-## What is certified here
+## What is certified here (CLAIMS CM-17, CM-20, CM-25)
 - Positional algebra: `gramVal_append`, `gramVal_lt_pow`, `gramVal_inj`.
-- `gramKey_inj` — the **collision-free regime** m ≥ V^w. The served model
+- `gramKey_inj` — the **collision-free regime** m ≥ V^w (CM-17). The served model
   fails it (`norm_num` example): collisions are intrinsic; Stage-0 measures.
 - Bag channel (the E1 spine): `Table := ℕ →₀ ℤ`; `writes` accumulates:
   `writes_perm` (write order irrelevant — the commutative channel),
   `writes_apply_zero`/`noInterference` (delta-table safety),
-  `selfPresence` (needle reflex), `writes_nonneg`, `writes_snoc`.
+  `selfPresence` (needle reflex), `writes_nonneg`, `writes_snoc`. [CM-20]
 - Real-model layout (`native_decide` against the actual GGUF arrays):
   `headMods_pairwise_coprime`, `offsets_eq_scanl`, `headWindows_disjoint`.
 - §5: probe contract — `windowAt` truncation semantics + golden vectors.
+
+## Measured, not formalized
+- Stage-0 collision-rate curves on the real tokenizer (executable spec / probe).
+
+## NOT proved here
+- Full multi-head CRT joint injectivity for the served fold (roadmap R5; the
+  *contract* lives in `AddressingContract.jointAddr_inj` = CM-18, discharged
+  only for positional `gramVal`).
+- Everything under Roadmap R0–R7 below is deliberately NOT assumed.
+
+Register: `ple-io/docs/CLAIMS.md` (CM-01…CM-29). Prose citing a property without
+a CM row is an unregistered claim.
 
 ## Roadmap (deliberately NOT assumed)
 R0: kernel incremental fold (per-term mod accumulation) ⇔ `gramKey`.

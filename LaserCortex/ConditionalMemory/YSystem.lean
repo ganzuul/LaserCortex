@@ -11,8 +11,10 @@ The **multiplicative Y-map** on pairs,
 
     T (X, Y) = (Y, (1 + Y) / X)
 
-is the A₂ Zamolodchikov recurrence `Y_{t+1} Y_{t−1} = 1 + Y_t`. It is **exactly
-5-periodic** (`T_period5`).
+is the A₂ Zamolodchikov recurrence `Y_{t+1} Y_{t−1} = 1 + Y_t`. It satisfies
+`(T)^[5] = id` on positive seeds (`T_period5`): **every orbit has period dividing 5** —
+not "exactly 5". The golden-ratio seed φ = (1+√5)/2 is a fixed point (period 1); "exactly
+period 5" for all seeds is false and is not claimed (CLAIMS CM-11; audit §1.5).
 
 The **centered log-domain (pentagonator) map**, with `sp y = log (1 + exp y)`
 (softplus),
@@ -20,27 +22,47 @@ The **centered log-domain (pentagonator) map**, with `sp y = log (1 + exp y)`
     S_β (a, b) = (b, sp(β·b)/β − a)
 
 is the Y-system written in variables `Y = exp(β·x)`: conjugate to `T` through the
-pair map `E_β = (exp(β·), exp(β·))`. Hence `S_β` is 5-periodic for **every** β ≠ 0
+pair map `E_β = (exp(β·), exp(β·))`. Hence `(S_β)^[5] = id` for **every** β ≠ 0
 and **every** real seed (`S_beta_period5`) — the β-invariance observed numerically,
-now a theorem. The pentagon holds identically through the whole max↔mean
-interpolation; there is no β where it bends. (The tropical limit map
-`x ↦ max(0, x) − x_prev` is piecewise; numerically 5-periodic, not formalized.)
+now a theorem (CLAIMS CM-12). The pentagon holds identically through the whole
+max↔mean interpolation; there is no β where it bends. Distinct from `lse_pentagon`
+(K₄ bracket coherence of the *aggregation*, `PentagonatorExpert.lean`) — this is a
+period-5 orbit of a *dynamical map*, not associahedron coherence (CLAIMS CM-02 vs
+CM-11/CM-12; audit §1.5). Five unmodified steps compose to the identity, i.e. **zero
+net memory transformation**; intervening learned layers break the closed-orbit
+theorem unless explicitly modelled (Not formalized, CLAIMS CM-15). The uncentered
+softplus map diverges as β → 0 — `(log(1+e^{βb}))/β = (log 2)/β + b/2 + O(β)` — so
+centering by subtracting `(log 2)/β` changes the map and is outside this theorem
+(Not formalized, CLAIMS CM-16). (The tropical limit map `x ↦ max(0, x) − x_prev`
+is piecewise; numerically 5-periodic, not formalized.)
 
 By contrast the **draft-literal map** `D (a, b) = (b, b + sp a)` — the
 diffusion-router draft's `y' = y + log(1+eˣ)` read as a state update — is **not**
 5-periodic at the seed (1,1) (`draft_no_period5`): the second component always
-strictly exceeds the first; numerically the orbit diverges at the golden ratio.
+strictly exceeds the first; numerically the orbit diverges at the golden ratio
+(quantitative rate Measured, not formalized; CLAIMS CM-13).
 
-## Results
+## Certified here (exact statements)
 - `T_period5`        : multiplicative closure over **any linearly ordered field**
-                     (positive seeds; `field_simp` + `ring`).
+                     (positive seeds; `field_simp` + `ring`) — period *divides* 5.
 - `conj_T_S`         : `E_β` conjugates `S_β` to `T`.
-- `S_beta_period5`   : main theorem — all β ≠ 0, all real seeds.
-- `draft_no_period5` : non-closure witness for the draft-literal form.
-- `quaternion_no_period5` / `quaternion_commute_closes`:
-                     formal certificates that noncommuting quaternion seeds break the
-                     pentagon while commuting (ℂᵢ-plane) seeds keep it — commutativity,
-                     not alternativity, is the live condition.
+- `S_beta_period5`   : main theorem — all β ≠ 0, all real seeds, `(S β)^[5] = id`.
+- `draft_no_period5` : non-closure witness for the draft-literal form at (1,1).
+- `quaternion_no_period5` / `quaternion_commute_closes`: witness pair that
+                     noncommuting seeds fail to close while commuting (ℂᵢ-plane)
+                     seeds close — generalising "commutativity, not alternativity,
+                     is the load-bearing condition" beyond these two points is
+                     Not formalized (CLAIMS CM-14).
+
+## Measured, not formalized
+- Fibonacci/φ divergence rate of the draft-literal orbit (numeric).
+- Tropical-limit 5-periodicity (numeric; piecewise map).
+
+## NOT proved here
+- Minimal period = 5 for all seeds (false; CM-11).
+- Zero-net-transformation as an architectural safety property (CM-15).
+- Well-behaviour of the *uncentered* map as β → 0 (CM-16).
+- q-deformed / quantum-dilogarithm periodicity off the exp-conjugacy family.
 
 ## Noncommutative coefficients (formalized in §4, with a trust caveat)
 Transporting `T` to quaternion seeds (right division) **fails to close**: residuals
@@ -80,12 +102,13 @@ noncomputable def D (p : ℝ × ℝ) : ℝ × ℝ := (p.2, p.2 + sp p.1)
 -- 1. Multiplicative period-5 closure (Zamolodchikov A₂)
 -- ---------------------------------------------------------------------------
 
-/-- **Zamolodchikov A₂ period-5.** Every positive-seed orbit of the Y-map returns
-after exactly 5 steps — over any linearly ordered field (stated with this Mathlib's
-decomposed form of `LinearOrderedField`: Field + LinearOrder + IsStrictOrderedRing;
-the ℝ case feeds the log-domain theorem; commuting-subalgebra instances e.g. ℚ(√d)
-inherit it).
--/
+/-- **Zamolodchikov A₂: `(T)^[5] = id` on positive seeds (CLAIMS CM-11).** Every positive-seed
+orbit of the Y-map returns after 5 steps — over any linearly ordered field (stated with this
+Mathlib's decomposed form of `LinearOrderedField`: Field + LinearOrder + IsStrictOrderedRing;
+the ℝ case feeds the log-domain theorem; commuting-subalgebra instances e.g. ℚ(√d) inherit it).
+
+**Period divides 5; it is not always exactly 5.** The golden-ratio seed (φ, φ) is a fixed point
+(period 1). "Exactly 5-periodic for every seed" is false and not claimed (audit §1.5). -/
 theorem T_period5 {α : Type} [Field α] [LinearOrder α] [IsStrictOrderedRing α]
     (a b : α) (ha : 0 < a) (hb : 0 < b) :
     (T)^[5] (a, b) = (a, b) := by
@@ -132,10 +155,11 @@ theorem E_injective (β : ℝ) (hβ : β ≠ 0) {p q : ℝ × ℝ} (hpq : E β p
   · exact mul_left_cancel₀ hβ (Real.exp_injective (congrArg Prod.fst hpq))
   · exact mul_left_cancel₀ hβ (Real.exp_injective (congrArg Prod.snd hpq))
 
-/-- **Main theorem: pentagonator period-5, for every β ≠ 0 and every seed.**
-The centered log-domain recurrence `x ↦ log(1+e^{βx})/β − x_prev` returns to its
-seed after 5 steps. Machine-checked version of the T2 finding: the pentagon is
-β-invariant because `E_β` is exp-conjugacy to the exact Y-system. -/
+/-- **Main theorem: pentagonator period-5, for every β ≠ 0 and every seed (CLAIMS CM-12).**
+The centered log-domain recurrence `x ↦ log(1+e^{βx})/β − x_prev` satisfies `(S β)^[5] = id`.
+Machine-checked version of the T2 finding: the pentagon is β-invariant because `E_β` is
+exp-conjugacy to the exact Y-system. (Period *divides* 5 for the same reason as `T_period5`;
+this is a dynamical-map orbit, distinct from K₄ aggregation coherence `lse_pentagon`.) -/
 theorem S_beta_period5 (β : ℝ) (hβ : β ≠ 0) (a b : ℝ) : (S β)^[5] (a, b) = (a, b) := by
   have hcon : ∀ p : ℝ × ℝ, E β (S β p) = T (E β p) := fun p => conj_T_S β hβ p
   have hT : (T)^[5] (E β (a, b)) = E β (a, b) := by

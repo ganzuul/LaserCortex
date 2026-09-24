@@ -12,7 +12,7 @@ mixer a mixture of relabelings; the map is permutation-equivariant. `ple-io` roa
 This file takes the part of R6 that is (a) tractable at the smallest interesting size and (b) actually
 relevant to the pentagonator question, and is explicit about what it does not do.
 
-## What is here
+## What is here (CLAIMS CM-09)
 
 * `rowNorm` / `colNorm` / `step` — one row pass, one column pass, and their composite, on
   `Matrix (Fin 2) (Fin 2) ℚ`. Division is Lean's total `ℚ` inverse (`0⁻¹ = 0`), so the definitions need
@@ -20,8 +20,13 @@ relevant to the pentagonator question, and is explicit about what it does not do
 * `step_col_sums` — **one `step` fixes the COLUMN sums exactly**, while `rowNorm_row_sums` shows
   `rowNorm` fixes the ROW sums. Neither fixes both, which is *why* iteration is required and why R6's
   doubly-stochastic claim is a statement about the limit rather than about a pass.
-* `sinkhorn_not_associative` — **the finding**: the induced operation `(A,B) ↦ step (A*B)` is **not**
-  associative, with the smallest witness found by search: `!![1,1,1,2]` taken **three times**.
+* `sinkhorn_not_associative` — **the finding (Computed via `native_decide`)**: the induced operation
+  `(A,B) ↦ step (A*B)` is **not** associative, with the smallest witness found by search:
+  `!![1,1,1,2]` taken **three times**. [CM-09]
+
+## Measured, not formalized
+* Iteration-independence of the defect (`1.468e-03` from 10 to 5000 iterations) — §11.6b numeric.
+* Doubly-stochastic limit at production iteration counts (executable spec).
 
 ## What is NOT here, and why
 
@@ -29,10 +34,12 @@ relevant to the pentagonator question, and is explicit about what it does not do
   contraction or Perron–Frobenius argument and is not attempted here; R6's first bullet stays open and is
   now stated *about the limit* rather than about 20 iterations.
 * **Permutation-equivariance** is not proved here. It is true and tractable (each pass is equivariant
-  under relabelling, so the iterates are, hence the limit), but it needs `field_simp` with non-vanishing
+  under relabelling, so the iterates, hence the limit), but it needs `field_simp` with non-vanishing
   hypotheses at every index and is not load-bearing for the coherence question this session turned on.
   Recorded as open rather than omitted silently.
 * **Birkhoff–von Neumann** is not reproved — Mathlib owns that result; R6 should *cite* it, not restate it.
+
+Register: `ple-io/docs/CLAIMS.md`.
 
 ## Why the non-associativity is the load-bearing part
 
@@ -95,7 +102,8 @@ Witness: `A = B = C = !![1,1,1,2]` — the *same* matrix three times already fai
 contrived triple. Searched for over `{1,2,3}⁴` matrices and this is the smallest found.
 
 This is an **absence result** in the corpus's convention (`antipode_mul_false`, `draft_no_period5`,
-`topk_selection_not_associative`): it records that no amount of iterating repairs the composition, because
+`pairwise_winners_ne_global_top2` — the latter formerly `topk_selection_not_associative`, CLAIMS
+CM-03): it records that no amount of iterating repairs the composition, because
 §11.6b measured the defect to be iteration-independent and §11.7 traced it to data-dependence. The repair
 is the **composition law** (`PentagonatorExpert.scanComp_assoc`), not the iteration count. -/
 theorem sinkhorn_not_associative :

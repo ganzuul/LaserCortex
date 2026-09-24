@@ -36,8 +36,11 @@ a documented bug-class into a CI-checkable invariant.
 
 ## Deliberately NOT claimed
 
-* Coherence of top-k selection — the corpus PROVES it non-associative
-  (topk_selection_not_associative). The target is correspondence, not coherence.
+* Coherence of top-k selection — the corpus witnesses only that **fixed-group-quota
+  selection ≠ global selection** (`pairwise_winners_ne_global_top2`, formerly
+  `topk_selection_not_associative`; CLAIMS CM-03 in `ple-io/docs/CLAIMS.md`). It does
+  **not** prove top-k non-associativity in general, nor that dense routing is a
+  mathematical necessity. The target is correspondence, not coherence.
 * The kernel implementation (race-free scatter, warp behavior) — out of Lean's reach;
   covered by differential testing, not proof. Disclosed per the ple-io parity register
   (status: uncertified until 1-2 land, then certified-with-hypothesis for 2).

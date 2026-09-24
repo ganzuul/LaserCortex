@@ -8,14 +8,23 @@ before any engine code was written; the executable spec now mirrors it.
 
 ## Layout
 
+Claim-status vocabulary and row IDs: **`ple-io/docs/CLAIMS.md`** (CM-01…CM-29)
+— `Proved (Lean) · Computed (native_decide) · Measured (numeric) · Hypothesized ·
+Not formalized`. Module headers cite CM-xx; prose without a CM row is unregistered.
+
 | file | role |
 |---|---|
-| `LaserCortex/ConditionalMemory/GramDictionary.lean` | machine-checked certs: positional fold (`gramVal/gramKey`), collision-free regime, bag channel (`writes_perm`, `noInterference`, `selfPresence`), real-model layout certs, `windowAt` + golden vectors = probe contract (R4) |
-| `LaserCortex/ConditionalMemory/YSystem.lean` | pentagonator certs: A₂ period-5 closure (Zamolodchikov), centered log-Y form closed for **all β**, draft-literal divergence, quaternion non-closure + ℂᵢ-plane positive control (commutativity is load-bearing) |
-| `LaserCortex/ConditionalMemory/EngramReference.lean` | **reference-semantics certs** (DeepSeek MIT `engram_demo_v1.py`): XOR fold + `xor_swap`, pad-fill windows (R2 resolved: reference LEFT-PADS; served qwen4exp truncates + EOS-cuts), **locality `refHash_congr_one_edit`** (= R1: one edit ≤ n windows/order-head/layer), sigmoid `gate_range`, and **`v41_table_recon`** — the reference prime search reproduces V4.1's `engram_num_embeddings = [384006168, 384016682]` EXACTLY |
+| `LaserCortex/ConditionalMemory/GramDictionary.lean` | machine-checked certs: positional fold (`gramVal/gramKey`), collision-free regime m≥V^w (CM-17), bag channel (`writes_perm`, `noInterference`, `selfPresence` — CM-20), real-model layout certs, `windowAt` + golden vectors = probe contract (R4) |
+| `LaserCortex/ConditionalMemory/YSystem.lean` | pentagonator certs: A₂ period-*divides*-5 closure (Zamolodchikov; CM-11 — golden-ratio seed has period 1, *not* "exactly 5"), centered log-Y form closed for **all β**, draft-literal divergence, quaternion non-closure + ℂᵢ-plane positive control (commutativity is load-bearing) |
+| `LaserCortex/ConditionalMemory/EngramReference.lean` | **reference-semantics certs** (DeepSeek MIT `engram_demo_v1.py`): XOR fold + `xor_swap`, pad-fill windows (R2 resolved: reference LEFT-PADS; served qwen4exp truncates + EOS-cuts), **locality `refHash_congr_one_edit`** (= R1: one edit ≤ n windows/order-head/layer — CM-21), sigmoid `gate_range`, **`v41_table_recon`** (CM-25: prime search reproduces `engram_num_embeddings` EXACTLY via `native_decide`); joint-key injectivity for the XOR fold is **Hypothesized** (CM-19), not proved |
+| `LaserCortex/ConditionalMemory/AddressingContract.lean` | the CRT contract at the store/consumer interface: `jointAddr_inj` (CM-18) is **Proved** over abstract κ; discharge for positional `gramVal` done, for V4.1's XOR fold **owed** (`xorFold_inj`, CM-19) |
+| `LaserCortex/ConditionalMemory/SinkhornMixer.lean` | **R6**, partially: `rowNorm`/`step` at 2×2; `sinkhorn_not_associative` = **Computed** witness (CM-09); limit existence + equivariance **open** |
+| `LaserCortex/ConditionalMemory/SpectrumOrder.lean` | **R3** first instalment: seam law, edge-bag length recovery, decoy + counterexample theorems (CM-22…CM-24) |
+| `LaserCortex/ConditionalMemory/PentagonatorExpert.lean` | LSE aggregation: `lse_append` (CM-01), `lse_pentagon` K₄ (CM-02), `sp_eq_lse` (CM-05 semigroup-not-monoid), `scanComp_assoc` (CM-06), `pairwise_winners_ne_global_top2` (CM-03, formerly `topk_selection_not_associative`) |
+| `LaserCortex/ConditionalMemory/AxiomAudit.lean` | `#print axioms` over every load-bearing theorem — `sorryAx` must never appear; see CLAIMS pass criteria |
 | `ConditionalMemory/SPEC.md` | **the spec**: formulation projected back onto #1's code blocks — semantic map (Lean ↔ demo block:line ↔ V4.1 config ↔ served stack), derived architecture (exactly TWO new components: commit gate + delta table; everything else reuse-with-pinned-semantics), open semantics, implementation queue |
 | `ConditionalMemory/ple_io.py` | **executable spec** — mirrors every Lean definition incl. the reference fold; exits nonzero if any certificate fails: `python3 ple_io.py` (12 groups, all pass) |
-| `ConditionalMemory/EXPERIMENTS.md` | **validation ladder → LUMI-G grant**: hypotheses H1–H4, stages S0–S3, pass criteria, compute sketches, risks; plain-torch/ROCm-safe constraint | 
+| `ConditionalMemory/EXPERIMENTS.md` | **validation ladder → LUMI-G grant**: hypotheses H1–H4, stages S0–S3, pass criteria, compute sketches, risks; plain-torch/ROCm-safe constraint |
 | `ConditionalMemory/toy/` | **S1 artifact** — mechanism demo importing the pinned fold semantics (self-checked against the spec at import); 3 ablation arms; smoke 2026-09-17: gram arm 1.00 acc up to 16× train length vs KV-chance, commit gate opens itself from 0 (see toy/README.md) |
 
 ## Base-architecture survey (Sep 2026)

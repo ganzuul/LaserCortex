@@ -34,6 +34,13 @@ The contract's hypotheses must be **discharged for the served window map**. Lase
 discharges them (`GramDictionary.gramVal_inj`, `gramVal_lt_pow`) — see `gramVal_addr_inj`. **V4.1's XOR fold
 does not yet**: it is not a positional map, and `xorFold_inj`/`xorFold_bound` are owed. Until they exist,
 `jointAddr_inj` says *what would be true* of V4.1's addressing, not *that* it is true.
+
+## Claim status (CLAIMS CM-18, CM-19)
+- `jointAddr_inj` + coprimality/capacity instances: **Proved/Computed** (CM-18).
+- "Collision-free by construction" for the *reference XOR fold*: **Hypothesized**
+  until `xorFold_inj` lands (CM-19). Do not cite CM-18 alone as discharge for V4.1.
+
+Register: `ple-io/docs/CLAIMS.md`.
 -/
 
 namespace LaserCortex.ConditionalMemory.AddressingContract

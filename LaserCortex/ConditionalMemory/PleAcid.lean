@@ -31,10 +31,10 @@ made explicit here:
   presence twin      gauge_presence           written probe resolves
   decisive twin      gauge_decisive           FRESH window ⇒ provable flip
 
-Honest boundaries, on the faces of the theorems themselves:
+Honest boundaries, on the faces of the theorems themselves (CLAIMS CM-20):
 - `resolvesP` is the bag-level SUPPORT kernel of the served membership test;
   the ≥2 prefix-count threshold and left-padding conventions are certified
-  by the executable spec (`ple_io.py`), not restated here.
+  by the executable spec (`ple_io.py`), not restated here. [Not formalized]
 - Decisiveness carries FRESHNESS as a hypothesis, because it is false
   without it: a single-token edit can re-create an existing window in
   periodic text (witness: [a,a,b], edit b↦a re-creates [a,a]). Freshness is
@@ -42,6 +42,11 @@ Honest boundaries, on the faces of the theorems themselves:
   escape from the hypothesis is multi-head (CRT / roadmap R5), and in the
   collision-free regime `gramKey_inj` upgrades freshness to key level (L4).
 - No `native_decide` in this file: axiom-clean (propext/choice/quot only).
+- ACID names are **re-exports** of `GramDictionary` bag lemmas (Proved) plus
+  the durability/presence wrappers proved here; they are not database-grade
+  transactional guarantees about a concurrent store.
+
+Register: `ple-io/docs/CLAIMS.md`.
 -/
 import Mathlib
 import LaserCortex.ConditionalMemory.GramDictionary

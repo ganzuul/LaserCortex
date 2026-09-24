@@ -1,0 +1,123 @@
+import LaserCortex.ConditionalMemory.GramDictionary
+import LaserCortex.ConditionalMemory.AddressingContract
+import LaserCortex.ConditionalMemory.YSystem
+import LaserCortex.ConditionalMemory.PleAcid
+import LaserCortex.ConditionalMemory.PentagonatorExpert
+import LaserCortex.ConditionalMemory.SpectrumOrder
+import LaserCortex.ConditionalMemory.EngramReference
+import LaserCortex.ConditionalMemory.SinkhornMixer
+
+/-!
+# AxiomAudit — `#print axioms` over every load-bearing ConditionalMemory theorem
+
+Enforces the claim-vs-proof hygiene called for in
+`ple-io/docs/Gem38f_rewrite_on_GPT-6-Astra_on_Lean-Claims.md` Sprint 2 and
+materialised as the register in `ple-io/docs/CLAIMS.md` (CM-01…CM-29).
+
+This file is executable documentation: `lake build` typechecks it, and each
+`#print axioms` line emits the axiom set of the named theorem to stdout. The
+expected baseline for a "pure" theorem is exactly
+
+  propext, Classical.choice, Quot.sound
+
+Theorems proved by `native_decide` additionally depend on Lean's compiler-trust
+axiom (`Lean.ofReduceBool` / the `native_decide` private axiom) — that is
+**disclosed**, not forbidden: see the trust notes in `YSystem.lean` §4,
+`GramDictionary.lean` §4, and `AddressingContract.lean` (coprimality/capacity).
+`sorryAx` must never appear.
+
+Wiring (also mirrored in `ple-io/tools/check_lean_certs.py --require-build`,
+which re-runs a focused subset against the snapshot boundary):
+
+* gate locally: `lake build LaserCortex.ConditionalMemory.AxiomAudit`
+* or the whole library: `lake build`
+* overclaim lint (prose): `ple-io/tools/check_claim_words.sh`
+
+## Theorems audited
+
+Aggregation (PentagonatorExpert): `lse_append`, `lse_pentagon`, `sp_eq_lse`,
+`centered_eq_lse_sub_origin`, `scanComp_assoc`, `scanAct_scanComp`,
+`lse_truncate_certified`, `lse_max_regime_bound`, `tile_culling_soundness`,
+`gap_drift_retention`, `pairwise_winners_ne_global_top2`,
+`nonassoc_combiner_fails_pentagon`.
+
+Recurrence (YSystem): `T_period5`, `S_beta_period5`, `conj_T_S`,
+`draft_no_period5`, `quaternion_no_period5`, `quaternion_commute_closes`.
+
+Dictionary / bag (GramDictionary, PleAcid): `gramVal_inj`, `gramKey_inj`,
+`writes_perm`, `writes_append`, `noInterference`, `selfPresence`,
+`acid_atomicity`, `acid_durability`, `gauge_decisive`.
+
+Addressing (AddressingContract): `jointAddr_inj`, `gramVal_addr_inj`,
+`v41_addr_inj_order4`.
+
+Reference (EngramReference): `refHash_congr_one_edit`, `v41_table_recon`.
+
+Spectrum (SpectrumOrder): `edges_append`, `allWindows_present_not_contiguous`,
+`edgeBag_does_not_determine_order`, `no_bag_only_reconstruction`.
+
+Mixer (SinkhornMixer): `sinkhorn_not_associative`, `no_associative_sandwich`,
+`step_col_sums`.
+
+Any `sorryAx` in the output is a hard failure for reviewers; any axiom beyond
+the standard three (plus disclosed `native_decide` on the marked theorems)
+should be treated as a regression against CLAIMS.
+-/
+
+-- PentagonatorExpert
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.lse_append
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.lse_pentagon
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.sp_eq_lse
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.centered_eq_lse_sub_origin
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.scanComp_assoc
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.scanAct_scanComp
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.lse_truncate_certified
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.lse_max_regime_bound
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.tile_culling_soundness
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.gap_drift_retention
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.pairwise_winners_ne_global_top2
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.topk_selection_not_associative
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.nonassoc_combiner_fails_pentagon
+
+-- YSystem
+#print axioms LaserCortex.ConditionalMemory.YSystem.T_period5
+#print axioms LaserCortex.ConditionalMemory.YSystem.S_beta_period5
+#print axioms LaserCortex.ConditionalMemory.YSystem.conj_T_S
+#print axioms LaserCortex.ConditionalMemory.YSystem.draft_no_period5
+#print axioms LaserCortex.ConditionalMemory.YSystem.quaternion_no_period5
+#print axioms LaserCortex.ConditionalMemory.YSystem.quaternion_commute_closes
+
+-- GramDictionary
+#print axioms LaserCortex.ConditionalMemory.GramDictionary.gramVal_inj
+#print axioms LaserCortex.ConditionalMemory.GramDictionary.gramKey_inj
+#print axioms LaserCortex.ConditionalMemory.GramDictionary.writes_perm
+#print axioms LaserCortex.ConditionalMemory.GramDictionary.noInterference
+#print axioms LaserCortex.ConditionalMemory.GramDictionary.selfPresence
+#print axioms LaserCortex.ConditionalMemory.GramDictionary.headMods_pairwise_coprime
+
+-- PleAcid
+#print axioms LaserCortex.ConditionalMemory.PleAcid.acid_atomicity
+#print axioms LaserCortex.ConditionalMemory.PleAcid.acid_durability
+#print axioms LaserCortex.ConditionalMemory.PleAcid.gauge_decisive
+#print axioms LaserCortex.ConditionalMemory.PleAcid.gauge_exogeneity
+
+-- AddressingContract
+#print axioms LaserCortex.ConditionalMemory.AddressingContract.jointAddr_inj
+#print axioms LaserCortex.ConditionalMemory.AddressingContract.gramVal_addr_inj
+#print axioms LaserCortex.ConditionalMemory.AddressingContract.v41_addr_inj_order4
+#print axioms LaserCortex.ConditionalMemory.AddressingContract.v41ModsOrder4_coprime
+
+-- EngramReference
+#print axioms LaserCortex.ConditionalMemory.EngramReference.refHash_congr_one_edit
+#print axioms LaserCortex.ConditionalMemory.EngramReference.v41_table_recon
+
+-- SpectrumOrder
+#print axioms SpectrumOrder.edges_append
+#print axioms SpectrumOrder.allWindows_present_not_contiguous
+#print axioms SpectrumOrder.edgeBag_does_not_determine_order
+#print axioms SpectrumOrder.no_bag_only_reconstruction
+
+-- SinkhornMixer
+#print axioms LaserCortex.ConditionalMemory.SinkhornMixer.sinkhorn_not_associative
+#print axioms LaserCortex.ConditionalMemory.SinkhornMixer.no_associative_sandwich
+#print axioms LaserCortex.ConditionalMemory.SinkhornMixer.step_col_sums
