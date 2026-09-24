@@ -3,6 +3,7 @@ import LaserCortex.ConditionalMemory.AddressingContract
 import LaserCortex.ConditionalMemory.YSystem
 import LaserCortex.ConditionalMemory.PleAcid
 import LaserCortex.ConditionalMemory.PentagonatorExpert
+import LaserCortex.ConditionalMemory.LseKernel
 import LaserCortex.ConditionalMemory.SpectrumOrder
 import LaserCortex.ConditionalMemory.EngramReference
 import LaserCortex.ConditionalMemory.SinkhornMixer
@@ -58,6 +59,12 @@ Spectrum (SpectrumOrder): `edges_append`, `allWindows_present_not_contiguous`,
 
 Mixer (SinkhornMixer): `sinkhorn_not_associative`, `no_associative_sandwich`,
 `step_col_sums`.
+
+Kernel structure (LseKernel): `nextPow2_ge`, `hasColPad_iff`,
+`rowGap_gt_isSeparated`, `tile_max_lse_bound`, `rowBranch_max_lse_bound`,
+`kernelLSE_full_eq_lseFin`, `kernelLSE_max_eq_rowMax`,
+`kernelLSE_uniform_eq`, `rowRangeAsBuilt_nonpow2`,
+`tileBranch_not_uniform_of_top_range`.
 
 Any `sorryAx` in the output is a hard failure for reviewers; any axiom beyond
 the standard three (plus disclosed `native_decide` on the marked theorems)
@@ -121,3 +128,15 @@ should be treated as a regression against CLAIMS.
 #print axioms LaserCortex.ConditionalMemory.SinkhornMixer.sinkhorn_not_associative
 #print axioms LaserCortex.ConditionalMemory.SinkhornMixer.no_associative_sandwich
 #print axioms LaserCortex.ConditionalMemory.SinkhornMixer.step_col_sums
+
+-- LseKernel
+#print axioms LaserCortex.ConditionalMemory.LseKernel.nextPow2_ge
+#print axioms LaserCortex.ConditionalMemory.LseKernel.hasColPad_iff
+#print axioms LaserCortex.ConditionalMemory.LseKernel.rowGap_gt_isSeparated
+#print axioms LaserCortex.ConditionalMemory.LseKernel.tile_max_lse_bound
+#print axioms LaserCortex.ConditionalMemory.LseKernel.rowBranch_max_lse_bound
+#print axioms LaserCortex.ConditionalMemory.LseKernel.kernelLSE_full_eq_lseFin
+#print axioms LaserCortex.ConditionalMemory.LseKernel.kernelLSE_max_eq_rowMax
+#print axioms LaserCortex.ConditionalMemory.LseKernel.kernelLSE_uniform_eq
+#print axioms LaserCortex.ConditionalMemory.LseKernel.rowRangeAsBuilt_nonpow2
+#print axioms LaserCortex.ConditionalMemory.LseKernel.tileBranch_not_uniform_of_top_range
