@@ -738,4 +738,258 @@ theorem real_damping_dominance {E : ℕ} (x : Fin E → ℝ) (j₀ : Fin E) (c :
     Finset.sum_nonneg (fun j _ => Real.exp_nonneg _)
   nlinarith [hpos_max, hsum_lt, hsum_nonneg]
 
+/-! ## Contiguous `{2, 3, 4}` arity Tamari tower, minimal `K₄` diamond, and causal comb retraction
+
+This section provides the finite-arity tree-geometric context connecting the contiguous engram
+window orders `w ∈ {2, 3, 4}` (`AddressingContract.lean`) to coarse-graining schedules on the
+Tamari lattice (`foundations/Tamari.lean`, where `ArityTree` with leaf count `arity t = w`
+corresponds as an `analogue` to `EMLTree` with internal node count `size = w - 1`):
+
+* `arity2_unique_tree` (`w = 2`, `|T₂| = 1`): a 2-leaf binary tree is unique (`(a · b)`), so no
+  rebracketing edge exists; only input order (commutator) can vary.
+* `arity3_two_trees` & `arity3_no_branching` (`w = 3`, `|T₃| = 2`): 3-leaf trees consist of
+  `((a · b) · c)` and `(a · (b · c))` with a unique Tamari step out of the left-comb — single-step
+  decimation (`associator`) first appears, without diverging paths or closed loops.
+* `arity4_five_trees` & `arity4_pentagon_diamond` (`w = 4`, `|T₄| = 5 = K₄`): 4-leaf trees form
+  the five vertices of the Stasheff / Mac Lane associahedron `K₄`, and `t4_leftComb` branches into
+  two distinct 1-step coarse-grainings (`t4_balanced ≠ t4_midLeft`) that reconverge at
+  `t4_rightComb` — certifying `w = 4` as the minimal loop threshold.
+* `arity4_leftComb_unique`, `causal_retraction_masks_k4_defect`, `nonassoc_combiner_exposes_k4_defect`,
+  and `lse_evalTree_const`: restricting observation to sequential / causal left-comb schedules
+  (`isLeftComb`) structurally collapses `K₄` to the unique tree `t4_leftComb`, masking
+  non-associative `K₄` path-divergence that remains active on the full `K₄` diamond, whereas `lse`
+  evaluates bracket-independently to `lse [a, b, c, d]` across every tree of arity 4.
+-/
+
+open Relation
+
+/-- Binary parenthesization trees indexed by leaf count (`arity`), representing sequential
+coarse-graining schedules over `w` contiguous inputs (`w ∈ {2, 3, 4}`). Corresponds to
+`EMLTree` (`foundations/Tamari.lean:29`) via leaf count `arity t = internalSize + 1`. -/
+inductive ArityTree : Type where
+  | leaf : ArityTree
+  | node : ArityTree → ArityTree → ArityTree
+  deriving DecidableEq, Repr
+
+/-- Number of input leaves (`w`-gram / `w`-body coupling arity). -/
+def arity : ArityTree → ℕ
+  | .leaf => 1
+  | .node l r => arity l + arity r
+
+theorem arity_pos (t : ArityTree) : 1 ≤ arity t := by
+  induction t with
+  | leaf => decide
+  | node l r ihl ihr =>
+    simp only [arity]
+    omega
+
+/-- Single right-rotation step in the Tamari poset: `((A · B) · C) → (A · (B · C))`. -/
+inductive TamariStep : ArityTree → ArityTree → Prop where
+  | rotate (a b c : ArityTree) :
+      TamariStep (.node (.node a b) c) (.node a (.node b c))
+  | left (l l' r : ArityTree) :
+      TamariStep l l' → TamariStep (.node l r) (.node l' r)
+  | right (l r r' : ArityTree) :
+      TamariStep r r' → TamariStep (.node l r) (.node l r')
+
+/-- Reflexive-transitive Tamari coarse-graining reachability. -/
+abbrev TamariReach : ArityTree → ArityTree → Prop := ReflTransGen TamariStep
+
+theorem tamariStep_arity_eq {s t : ArityTree} (h : TamariStep s t) : arity s = arity t := by
+  induction h with
+  | rotate a b c =>
+    simp only [arity]
+    omega
+  | left l l' r _ ih =>
+    simp only [arity, ih]
+  | right l r r' _ ih =>
+    simp only [arity, ih]
+
+/-- Canonical binary parenthesizations at arities `w = 2, 3, 4`. -/
+def t2_tree : ArityTree := .node .leaf .leaf
+
+def t3_leftComb : ArityTree := .node t2_tree .leaf
+def t3_rightComb : ArityTree := .node .leaf t2_tree
+
+def t4_leftComb : ArityTree := .node t3_leftComb .leaf
+def t4_midLeft : ArityTree := .node t3_rightComb .leaf
+def t4_balanced : ArityTree := .node t2_tree t2_tree
+def t4_midRight : ArityTree := .node .leaf t3_leftComb
+def t4_rightComb : ArityTree := .node .leaf t3_rightComb
+
+theorem arity1_eq_leaf (t : ArityTree) (h : arity t = 1) : t = .leaf := by
+  cases t with
+  | leaf => rfl
+  | node l r =>
+    have hl := arity_pos l
+    have hr := arity_pos r
+    simp only [arity] at h
+    omega
+
+/-- **ARITY-2 UNIQUENESS (`w = 2`, `|T₂| = 1`).** Every 2-leaf binary tree equals `(a · b)`.
+No rebracketing edge exists at arity 2; only input order (commutator) can vary. -/
+theorem arity2_unique_tree (t : ArityTree) (h : arity t = 2) : t = t2_tree := by
+  cases t with
+  | leaf => simp [arity] at h
+  | node l r =>
+    have hl := arity_pos l
+    have hr := arity_pos r
+    simp only [arity] at h
+    have hl1 : arity l = 1 := by omega
+    have hr1 : arity r = 1 := by omega
+    rw [arity1_eq_leaf l hl1, arity1_eq_leaf r hr1]
+    rfl
+
+/-- **ARITY-3 CLASSIFICATION (`w = 3`, `|T₃| = 2`).** Every 3-leaf binary tree is either
+`((a · b) · c)` or `(a · (b · c))`. -/
+theorem arity3_two_trees (t : ArityTree) (h : arity t = 3) :
+    t = t3_leftComb ∨ t = t3_rightComb := by
+  cases t with
+  | leaf => simp [arity] at h
+  | node l r =>
+    have hl := arity_pos l
+    have hr := arity_pos r
+    simp only [arity] at h
+    have hcases : (arity l = 2 ∧ arity r = 1) ∨ (arity l = 1 ∧ arity r = 2) := by omega
+    rcases hcases with ⟨hl2, hr1⟩ | ⟨hl1, hr2⟩
+    · left
+      rw [arity2_unique_tree l hl2, arity1_eq_leaf r hr1]
+      rfl
+    · right
+      rw [arity1_eq_leaf l hl1, arity2_unique_tree r hr2]
+      rfl
+
+theorem no_tamariStep_leaf (t : ArityTree) : ¬ TamariStep .leaf t := by
+  intro h
+  cases h
+
+theorem no_tamariStep_t2 (t : ArityTree) : ¬ TamariStep t2_tree t := by
+  intro h
+  cases h with
+  | left _ _ _ hl => exact no_tamariStep_leaf _ hl
+  | right _ _ _ hr => exact no_tamariStep_leaf _ hr
+
+/-- **ARITY-3 ZERO BRANCHING (`w = 3` HAS NO LOOP).** At arity 3, `((a · b) · c)` admits
+a unique Tamari step (to `(a · (b · c))`), so two coarse-graining schedules cannot diverge
+and reconverge around a closed loop. -/
+theorem arity3_no_branching (t₁ t₂ : ArityTree)
+    (h₁ : TamariStep t3_leftComb t₁) (h₂ : TamariStep t3_leftComb t₂) :
+    t₁ = t₂ := by
+  have ht₁ : t₁ = t3_rightComb := by
+    cases h₁ with
+    | rotate _ _ _ => rfl
+    | left _ _ _ hl => exact False.elim (no_tamariStep_t2 _ hl)
+    | right _ _ _ hr => exact False.elim (no_tamariStep_leaf _ hr)
+  have ht₂ : t₂ = t3_rightComb := by
+    cases h₂ with
+    | rotate _ _ _ => rfl
+    | left _ _ _ hl => exact False.elim (no_tamariStep_t2 _ hl)
+    | right _ _ _ hr => exact False.elim (no_tamariStep_leaf _ hr)
+  rw [ht₁, ht₂]
+
+/-- **ARITY-4 CLASSIFICATION (`w = 4`, `|T₄| = 5 = K₄`).** Every 4-leaf binary tree is one
+of the five vertices of the Stasheff / Mac Lane associahedron `K₄`. -/
+theorem arity4_five_trees (t : ArityTree) (h : arity t = 4) :
+    t = t4_leftComb ∨ t = t4_midLeft ∨ t = t4_balanced ∨
+    t = t4_midRight ∨ t = t4_rightComb := by
+  cases t with
+  | leaf => simp [arity] at h
+  | node l r =>
+    have hl := arity_pos l
+    have hr := arity_pos r
+    simp only [arity] at h
+    have hcases :
+        (arity l = 3 ∧ arity r = 1) ∨
+        (arity l = 2 ∧ arity r = 2) ∨
+        (arity l = 1 ∧ arity r = 3) := by omega
+    rcases hcases with ⟨hl3, hr1⟩ | ⟨hl2, hr2⟩ | ⟨hl1, hr3⟩
+    · rw [arity1_eq_leaf r hr1]
+      rcases arity3_two_trees l hl3 with rfl | rfl
+      · exact Or.inl rfl
+      · exact Or.inr (Or.inl rfl)
+    · rw [arity2_unique_tree l hl2, arity2_unique_tree r hr2]
+      exact Or.inr (Or.inr (Or.inl rfl))
+    · rw [arity1_eq_leaf l hl1]
+      rcases arity3_two_trees r hr3 with rfl | rfl
+      · exact Or.inr (Or.inr (Or.inr (Or.inl rfl)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr rfl)))
+
+/-- **ARITY-4 PENTAGON DIAMOND (`w = 4` MINIMAL LOOP THRESHOLD).** Unlike `w ≤ 3`,
+`t4_leftComb` (`(((ab)c)d)`) branches into two distinct 1-step coarse-grainings
+`t4_balanced` (`((ab)(cd))`) and `t4_midLeft` (`((a(bc))d)`), whose Tamari paths
+reconverge at `t4_rightComb` (`(a(b(cd)))`). -/
+theorem arity4_pentagon_diamond :
+    t4_balanced ≠ t4_midLeft ∧
+    TamariStep t4_leftComb t4_balanced ∧
+    TamariStep t4_leftComb t4_midLeft ∧
+    TamariReach t4_balanced t4_rightComb ∧
+    TamariReach t4_midLeft t4_rightComb := by
+  refine ⟨by decide, ?_, ?_, ?_, ?_⟩
+  · exact TamariStep.rotate t2_tree .leaf .leaf
+  · exact TamariStep.left t3_leftComb t3_rightComb .leaf (TamariStep.rotate .leaf .leaf .leaf)
+  · exact ReflTransGen.single (TamariStep.rotate .leaf .leaf t2_tree)
+  · refine ReflTransGen.head (TamariStep.rotate .leaf t2_tree .leaf) ?_
+    exact ReflTransGen.single
+      (TamariStep.right .leaf t3_leftComb t3_rightComb (TamariStep.rotate .leaf .leaf .leaf))
+
+/-- Recursive evaluation of an `ArityTree` over an input list using binary combiner `f`. -/
+def evalArityTree {α : Type*} (f : α → α → α) (dflt : α) : ArityTree → List α → α
+  | .leaf, x :: _ => x
+  | .leaf, [] => dflt
+  | .node l r, xs =>
+      f (evalArityTree f dflt l (xs.take (arity l)))
+        (evalArityTree f dflt r (xs.drop (arity l)))
+
+/-- Evaluation of an arity-4 coarse-graining tree on four inputs `(a, b, c, d)`. -/
+def evalTree4 {α : Type*} (f : α → α → α) (a b c d : α) (t : ArityTree) : α :=
+  evalArityTree f a t [a, b, c, d]
+
+/-- Left-comb (sequential / causal) tree predicate: every right child is a single new leaf. -/
+inductive isLeftComb : ArityTree → Prop where
+  | leaf : isLeftComb .leaf
+  | step (l : ArityTree) (hl : isLeftComb l) : isLeftComb (.node l .leaf)
+
+/-- **CAUSAL LEFT-COMB UNIQUENESS AT ARITY 4.** Among all 4-leaf trees (`K₄`),
+`t4_leftComb` is the unique left-comb tree. -/
+theorem arity4_leftComb_unique (t : ArityTree) (ha : arity t = 4) (hc : isLeftComb t) :
+    t = t4_leftComb := by
+  rcases arity4_five_trees t ha with rfl | rfl | rfl | rfl | rfl
+  · rfl
+  · cases hc with
+    | step _ hl => cases hl
+  · cases hc
+  · cases hc
+  · cases hc
+
+/-- **CAUSAL RETRACTION MASKS `K₄` DEFECTS.** Restricting evaluation to left-comb
+(sequential/causal) schedules forces any two arity-4 evaluations to agree identically
+for *every* binary combiner `f` — even when `f` fails `K₄` coherence off the comb. -/
+theorem causal_retraction_masks_k4_defect {α : Type*} (f : α → α → α) (a b c d : α)
+    (t₁ t₂ : ArityTree) (ha₁ : arity t₁ = 4) (ha₂ : arity t₂ = 4)
+    (hc₁ : isLeftComb t₁) (hc₂ : isLeftComb t₂) :
+    evalTree4 f a b c d t₁ = evalTree4 f a b c d t₂ := by
+  rw [arity4_leftComb_unique t₁ ha₁ hc₁, arity4_leftComb_unique t₂ ha₂ hc₂]
+
+/-- **OFF-COMB `K₄` DEFECT EXPOSURE.** On the full arity-4 Tamari lattice `K₄`, a
+non-associative combiner exhibits genuine coarse-graining path divergence between
+`t4_leftComb` and `t4_balanced`. -/
+theorem nonassoc_combiner_exposes_k4_defect :
+    ∃ (f : ℚ → ℚ → ℚ) (a b c d : ℚ),
+      evalTree4 f a b c d t4_leftComb ≠ evalTree4 f a b c d t4_balanced := by
+  obtain ⟨f, a, b, c, d, hne⟩ := nonassoc_combiner_fails_pentagon
+  refine ⟨f, a, b, c, d, ?_⟩
+  simpa [evalTree4, evalArityTree, t4_leftComb, t4_balanced, t3_leftComb, t2_tree, arity] using hne
+
+/-- **GLOBAL `K₄` COHERENCE OF LSE.** Under exact Kadanoff free-energy marginalization
+`f x y = lse [x, y]`, *every* arity-4 tree in `K₄` evaluates identically to `lse [a, b, c, d]`. -/
+theorem lse_evalTree_const (a b c d : ℝ) (t : ArityTree) (ha : arity t = 4) :
+    evalTree4 (fun x y => lse [x, y]) a b c d t = lse [a, b, c, d] := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := lse_pentagon a b c d
+  rcases arity4_five_trees t ha with rfl | rfl | rfl | rfl | rfl
+  · simpa [evalTree4, evalArityTree, t4_leftComb, t3_leftComb, t2_tree, arity] using h1.symm
+  · simpa [evalTree4, evalArityTree, t4_midLeft, t3_rightComb, t2_tree, arity] using h2.symm
+  · simpa [evalTree4, evalArityTree, t4_balanced, t2_tree, arity] using h3.symm
+  · simpa [evalTree4, evalArityTree, t4_midRight, t3_leftComb, t2_tree, arity] using h4.symm
+  · simpa [evalTree4, evalArityTree, t4_rightComb, t3_rightComb, t2_tree, arity] using h5.symm
+
 end LaserCortex.ConditionalMemory.PentagonatorExpert

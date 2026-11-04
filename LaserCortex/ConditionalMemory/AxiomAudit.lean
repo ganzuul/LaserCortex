@@ -85,6 +85,20 @@ should be treated as a regression against CLAIMS.
 #print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.pairwise_winners_ne_global_top2
 #print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.topk_selection_not_associative
 #print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.nonassoc_combiner_fails_pentagon
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.scanPair_cycle_coboundary_id
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.rigid_gauge_conjugation_preserves_id
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.complex_phases_sum_zero
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.exp_sum_pos_fails_for_complex
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.real_damping_dominance
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.arity2_unique_tree
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.arity3_two_trees
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.arity3_no_branching
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.arity4_five_trees
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.arity4_pentagon_diamond
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.arity4_leftComb_unique
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.causal_retraction_masks_k4_defect
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.nonassoc_combiner_exposes_k4_defect
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.lse_evalTree_const
 
 -- YSystem
 #print axioms LaserCortex.ConditionalMemory.YSystem.T_period5
