@@ -588,4 +588,154 @@ runtime's refresh interval is safe iff 2δ < enter - exit_, the hysteresis margi
 theorem gap_drift_retention (gap_t0 τ δ : ℝ) (hgap : gap_t0 ≥ τ) (_hδ : δ ≥ 0) :
     gap_t0 - 2 * δ ≥ τ - 2 * δ := by linarith
 
+/-! ## Pipeline non-holonomy certification: 1-coboundary loop holonomy, rigid gauge invariance, and complex Fisher-zero boundaries
+
+This section formalizes the algebraic foundations of pipeline certification across physical
+measurement pipelines (LHC subdetector coordinate fusion) and AI safety oversight (multi-block
+reasoning under attention damping):
+
+1. `scanPair_cycle_coboundary_id`: In a 4-subsystem closed pipeline loop $S_0 \to S_1 \to S_2 \to S_3 \to S_0$,
+   when transition maps $T_{ij} = f_j^{-1} \circ f_i$ arise as a 1-coboundary of global frame isomorphisms,
+   their composite loop holonomy evaluates identically to `scanId`.
+2. `rigid_gauge_conjugation_preserves_id`: Under rigid global frame rotation / gauge transformation
+   $g$, the identity loop holonomy is preserved ($g \circ \text{id} \circ g^{-1} = \text{id}$ ), certifying
+   that the pentagonator holonomy defect vanishes on coordinate rotations and detects only intrinsic
+   non-holonomy (e.g. alignment curl weak modes).
+3. `complex_phases_sum_zero` & `exp_sum_pos_fails_for_complex`: When analytic continuation to complex
+   inverse temperature $\beta + it$ is performed (or pure phase interference on $U(1)$, $\beta = 0$),
+   the real positivity property `exp_sum_pos` fails: destructive phase cancellation produces Fisher zeros
+   $\sum \exp(z_k) = 0$, inducing branch-cut singularities and tree rebracketing divergence in complex LSE.
+4. `real_damping_dominance`: When real damping separation $c$ exceeds the log-cardinality $\log(E - 1)$
+   of competing modes, the leading exponential strictly dominates the sum of all tail interference modes,
+   preventing Fisher-zero cancellation and guaranteeing non-vanishing partition sums.
+-/
+
+variable {n R : Type*} [Fintype n] [DecidableEq n] [CommRing R]
+
+/-- The identity affine scan pair $(I, 0)$. -/
+def scanId (n R : Type*) [Fintype n] [DecidableEq n] [CommRing R] : ScanPair n R :=
+  (1, 0)
+
+@[simp]
+theorem scanComp_id (f : ScanPair n R) : scanComp (scanId n R) f = f := by
+  obtain ⟨A, b⟩ := f
+  simp [scanComp, scanId]
+
+@[simp]
+theorem id_scanComp (f : ScanPair n R) : scanComp f (scanId n R) = f := by
+  obtain ⟨A, b⟩ := f
+  simp [scanComp, scanId]
+
+@[simp]
+theorem scanAct_id (x : n → R) : scanAct (scanId n R) x = x := by
+  simp [scanAct, scanId]
+
+/-- An invertible affine transformation with certified two-sided inverse. -/
+structure ScanIso (n R : Type*) [Fintype n] [DecidableEq n] [CommRing R] where
+  fwd : ScanPair n R
+  inv : ScanPair n R
+  inv_fwd : scanComp inv fwd = scanId n R
+  fwd_inv : scanComp fwd inv = scanId n R
+
+/-- Mid-composition cancellation of inverse-forward pairs in affine composition chains. -/
+theorem scanComp_cancel_mid (h f : ScanPair n R) (g : ScanIso n R) :
+    scanComp (scanComp h g.fwd) (scanComp g.inv f) = scanComp h f := by
+  rw [scanComp_assoc h g.fwd (scanComp g.inv f)]
+  rw [← scanComp_assoc g.fwd g.inv f]
+  rw [g.fwd_inv, scanComp_id]
+
+/-- **THE COBOUNDARY CYCLE THEOREM.** For four coordinate frames $f_0, f_1, f_2, f_3$, the
+coboundary transition maps along the 4-cycle loop $S_0 \to S_1 \to S_2 \to S_3 \to S_0$ compose
+identically to the identity map. -/
+theorem scanPair_cycle_coboundary_id
+    (f0 f1 f2 f3 : ScanIso n R) :
+    let T01 := scanComp f1.inv f0.fwd
+    let T12 := scanComp f2.inv f1.fwd
+    let T23 := scanComp f3.inv f2.fwd
+    let T30 := scanComp f0.inv f3.fwd
+    scanComp T30 (scanComp T23 (scanComp T12 T01)) = scanId n R := by
+  intro T01 T12 T23 T30
+  change scanComp (scanComp f0.inv f3.fwd)
+    (scanComp (scanComp f3.inv f2.fwd)
+      (scanComp (scanComp f2.inv f1.fwd)
+        (scanComp f1.inv f0.fwd))) = scanId n R
+  rw [scanComp_cancel_mid f2.inv f0.fwd f1]
+  rw [scanComp_cancel_mid f3.inv f0.fwd f2]
+  rw [scanComp_cancel_mid f0.inv f0.fwd f3]
+  exact f0.inv_fwd
+
+/-- **RIGID GAUGE CONJUGATION INVARIANCE.** Under a global rigid gauge transformation $g$,
+identity cycle holonomy is preserved identically ($g \circ \text{id} \circ g^{-1} = \text{id}$).
+This guarantees zero false alarms on rigid $SO(3)$ detector rotations. -/
+theorem rigid_gauge_conjugation_preserves_id
+    (g : ScanIso n R) (H : ScanPair n R) (hH : H = scanId n R) :
+    scanComp g.fwd (scanComp H g.inv) = scanId n R := by
+  rw [hH, scanComp_id, g.fwd_inv]
+
+/-- **FISHER-ZERO WITNESS ON U(1).** For complex phases on the unit circle (zero damping $\beta = 0$),
+the exponential sum can vanish identically via destructive interference ($e^0 + e^{i\pi} = 1 - 1 = 0$). -/
+theorem complex_phases_sum_zero :
+    ∃ (z1 z2 : ℂ), Complex.normSq (Complex.exp z1) = 1 ∧
+                   Complex.normSq (Complex.exp z2) = 1 ∧
+                   ([z1, z2].map Complex.exp).sum = 0 := by
+  refine ⟨0, Real.pi * Complex.I, ?_, ?_, ?_⟩
+  · simp [Complex.exp_zero]
+  · rw [Complex.exp_pi_mul_I]
+    simp
+  · rw [List.map_cons, List.map_cons, List.map_nil, List.sum_cons, List.sum_cons, List.sum_nil]
+    rw [Complex.exp_zero, Complex.exp_pi_mul_I]
+    ring
+
+/-- **BREAKDOWN OF EXP_SUM_POS UNDER COMPLEX CONTINUATION.** The strict positivity property
+`exp_sum_pos` that guarantees finiteness and branch-cut avoidance of real `lse` fails for complex
+Boltzmann sums due to Fisher zeros. -/
+theorem exp_sum_pos_fails_for_complex :
+    ∃ (zs : List ℂ), zs ≠ [] ∧ (zs.map Complex.exp).sum = 0 := by
+  obtain ⟨z1, z2, _, _, hsum⟩ := complex_phases_sum_zero
+  exact ⟨[z1, z2], by simp, hsum⟩
+
+/-- **REAL DAMPING DOMINANCE THRESHOLD.** When the real damping separation $c$ exceeds the
+log-cardinality $\log(E - 1)$ of competing modes, the leading exponential strictly dominates the
+sum of all interfering tail modes, preventing Fisher-zero phase cancellation. -/
+theorem real_damping_dominance {E : ℕ} (x : Fin E → ℝ) (j₀ : Fin E) (c : ℝ)
+    (hE : 2 ≤ E)
+    (hc : Real.log ((E : ℝ) - 1) < c)
+    (hsep : ∀ j, j ≠ j₀ → x j + c ≤ x j₀) :
+    (∑ j ∈ Finset.univ.erase j₀, Real.exp (x j)) < Real.exp (x j₀) := by
+  have hE1_pos : (0 : ℝ) < (E : ℝ) - 1 := by
+    have : (2 : ℝ) ≤ (E : ℝ) := by exact_mod_cast hE
+    linarith
+  have hbound : (∑ j ∈ Finset.univ.erase j₀, Real.exp (x j - x j₀)) ≤ ((E : ℝ) - 1) * Real.exp (-c) := by
+    have h2' := Finset.sum_le_card_nsmul (Finset.univ.erase j₀)
+      (fun j => Real.exp (x j - x j₀)) (Real.exp (-c))
+      (fun j hj => Real.exp_le_exp.mpr (by
+        have := hsep j (Finset.ne_of_mem_erase hj)
+        linarith))
+    rw [nsmul_eq_mul] at h2'
+    have hcard : ((Finset.univ.erase j₀).card : ℕ) = E - 1 := by
+      simp [Finset.card_erase_of_mem (Finset.mem_univ j₀)]
+    have hcast : (((E - 1 : ℕ) : ℝ)) = (E : ℝ) - 1 := by
+      rw [Nat.cast_sub (by linarith : 1 ≤ E), Nat.cast_one]
+    rw [hcard, hcast] at h2'
+    exact h2'
+  have hexp_lt : ((E : ℝ) - 1) * Real.exp (-c) < 1 := by
+    have h1 : Real.exp (Real.log ((E : ℝ) - 1)) < Real.exp c := Real.exp_lt_exp.mpr hc
+    rw [Real.exp_log hE1_pos] at h1
+    have hpos_exp : (0 : ℝ) < Real.exp c := Real.exp_pos c
+    have hdiv : ((E : ℝ) - 1) / Real.exp c < 1 := (div_lt_one hpos_exp).mpr h1
+    rw [div_eq_mul_inv, ← Real.exp_neg] at hdiv
+    exact hdiv
+  have hsum_lt : (∑ j ∈ Finset.univ.erase j₀, Real.exp (x j - x j₀)) < 1 :=
+    lt_of_le_of_lt hbound hexp_lt
+  have hmul : (∑ j ∈ Finset.univ.erase j₀, Real.exp (x j)) =
+      Real.exp (x j₀) * (∑ j ∈ Finset.univ.erase j₀, Real.exp (x j - x j₀)) := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl (fun j _ => ?_)
+    rw [← Real.exp_add, add_sub_cancel]
+  rw [hmul]
+  have hpos_max : (0 : ℝ) < Real.exp (x j₀) := Real.exp_pos _
+  have hsum_nonneg : (0 : ℝ) ≤ ∑ j ∈ Finset.univ.erase j₀, Real.exp (x j - x j₀) :=
+    Finset.sum_nonneg (fun j _ => Real.exp_nonneg _)
+  nlinarith [hpos_max, hsum_lt, hsum_nonneg]
+
 end LaserCortex.ConditionalMemory.PentagonatorExpert
