@@ -7,6 +7,7 @@ import LaserCortex.ConditionalMemory.LseKernel
 import LaserCortex.ConditionalMemory.TileDither
 import LaserCortex.ConditionalMemory.BridgeDither
 import LaserCortex.ConditionalMemory.FirewallDominance
+import LaserCortex.ConditionalMemory.OnlineWrite
 import LaserCortex.ConditionalMemory.SpectrumOrder
 import LaserCortex.ConditionalMemory.EngramReference
 import LaserCortex.ConditionalMemory.SinkhornMixer
@@ -349,3 +350,31 @@ should be treated as a regression against CLAIMS.
 #print axioms LaserCortex.ConditionalMemory.FirewallDominance.euler_ode_exp_bound
 #print axioms LaserCortex.ConditionalMemory.FirewallDominance.simplex_norm_bound
 #print axioms LaserCortex.ConditionalMemory.FirewallDominance.simplex_linear_kernel_preserved
+
+-- OnlineWrite (CM-58…CM-61)
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.vecDelta_wellFormed_applyBatch
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.vecDelta_commit_append
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.vecDelta_commit_perm
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.vecDelta_commit_isolation
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.vecDelta_count_monotone
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.vecDelta_gate_closed_noop
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.vecDelta_snapshot_rollback_exact
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.vecDelta_overlay_read_linear
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.bridge_writer_kernel_invariance
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.writer_orthog_decomp_norm_minimal
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.writer_rowspace_norm_minimal
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.writer_svd_tail_zero_invariance
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.hedgeWeights_pos
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.hedgeWeights_sum_one
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.hedge_step_eq_cumulative
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.exp_neg_mul_le_linear
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.one_sub_exp_neg_ge
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.hedge_regret_exact
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.hedge_regret_bound
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.hedge_regret_optimal_eta
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.hedge_min_weight_simplex
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.quantileHigherIdx_eq_sub_floor
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.sorted_gt_iff_ge_count_le
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.quantile_higher_insample_fpr_le
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.quantile_higher_exchangeable_fpr_bound
+#print axioms LaserCortex.ConditionalMemory.OnlineWrite.quantile_higher_perm_fpr_eq_index_fpr
