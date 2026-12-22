@@ -37,9 +37,10 @@ compiler-trust axioms (standard three axioms only: `propext`,
 
 ## Honest boundaries (Hypothesized / Not formalized)
 
-- `exactRmsDot` models the ideal `eps = 0` RMS-normalized dot product; the
-  runtime overflow-safe scaling branch (`> 1e15`) and `eps = 1e-20` remain
-  outside this module.
+- `exactRmsDot` models the ideal `eps = 0` RMS-normalized dot product
+  (including the `√D` factor matching `pleio/model.py:211-213`); the runtime
+  overflow-safe scaling branch (`> 1e15`) and `eps = 1e-20` remain outside
+  this module.
 - `bridge_expected_nsr_eq` assumes coordinate-isotropic, cross-head
   uncorrelated random dither on a fixed query `(W, v)`; deterministic hashing
   and adaptive routing remain outside this module.
@@ -614,15 +615,17 @@ theorem bridge_expected_nsr_le {Ω : Type*} [Fintype Ω] {H D d : ℕ}
 
 /-! ### 4. Level 0 — Gate Interface (`engram_gate_apply` Projective Key & Value 1-Lipschitz) -/
 
-/-- Ideal (`eps = 0`) RMS-normalized weighted dot product for `engram_gate_apply`. -/
+/-- Ideal (`eps = 0`) RMS-normalized weighted dot product matching `pleio/model.py:211-213`:
+`√D · (∑_i x_i w_i k_i) / (‖x‖₂ ‖k‖₂)`. -/
 noncomputable def exactRmsDot {D : ℕ} (x w k : Fin D → ℝ) : ℝ :=
-  (∑ i : Fin D, x i * w i * k i) / (Real.sqrt (l2Sq x) * Real.sqrt (l2Sq k))
+  Real.sqrt (D : ℝ) * ((∑ i : Fin D, x i * w i * k i) / (Real.sqrt (l2Sq x) * Real.sqrt (l2Sq k)))
 
 /-- Positive scalar scaling invariance in both stream `x` and key `k`. -/
 theorem exactRmsDot_pos_scale_invariant {D : ℕ} (x w k : Fin D → ℝ)
     {cx ck : ℝ} (hcx : 0 < cx) (hck : 0 < ck) :
     exactRmsDot (cx • x) w (ck • k) = exactRmsDot x w k := by
   unfold exactRmsDot
+  congr 1
   have hnum : ∑ i : Fin D, (cx • x) i * w i * (ck • k) i =
       (cx * ck) * ∑ i : Fin D, x i * w i * k i := by
     rw [Finset.mul_sum]
