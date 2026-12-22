@@ -42,6 +42,20 @@ the exact invariance group tower across the memory hierarchy levels:
    `exactRmsDot_pos_scale_invariant`, `engram_gate_output_bound`,
    `realSigmoid_mem_Ioo`, `realSigmoid_lipschitz_quarter`,
    `signedSqrt_clamp_slope`.
+9. **Overflow-safe RMS gate invariance & coupled `[W_K; W_V]` bound (`CM-55`):**
+   `safeRmsDot_denom_invariant`, `safeRmsDot_zero_eps_eq_exactRmsDot`,
+   `signedSqrtClamped_same_sign_lipschitz`, `signedSqrtClamped_global_bound`,
+   `unit_vec_diff_bound`, `exactRmsDot_key_diff_bound`,
+   `engram_kv_coupled_output_bound_same_sign`,
+   `engram_kv_coupled_output_bound_global`.
+10. **Disjoint-head table-level SVD fusion (`CM-56`):**
+    `disjoint_head_table_rotation_exact`,
+    `disjoint_head_table_gather_rotation_exact`.
+11. **Discrete RTN/SR uniform quantizer & FP16 scale-rounding envelope (`CM-57`):**
+    `rtn_pointwise_error_le`, `rtn_clipped_error_le`,
+    `sr_bernoulli_unbiased_and_var_le`, `rtn_sq_err_le_sr_var`,
+    `symmetric_quant_levels_ratio`, `symmetric_quant_levels_ratio_ge2`,
+    `zero_bit_cutoff_dominates`, `fp16_scale_rounding_rtn_envelope`.
 
 All theorems are proved cleanly over exact reals with zero sorries and zero
 compiler-trust axioms (standard three axioms only: `propext`,
@@ -50,9 +64,25 @@ compiler-trust axioms (standard three axioms only: `propext`,
 ## Honest boundaries (Hypothesized / Not formalized)
 
 - `exactRmsDot` models the ideal `eps = 0` RMS-normalized dot product
-  (including the `√D` factor matching `pleio/model.py:211-213`); the runtime
-  overflow-safe scaling branch (`> 1e15`) and `eps = 1e-20` remain outside
-  this module.
+  (including the `√D` factor matching `pleio/model.py:211-213`);
+  `safeRmsDot_denom_invariant` certifies exact-real invariance of the `> 1e15`
+  scaling branch for arbitrary `dx, dk > 0` and `eps ≥ 0`, while IEEE-754 fp32
+  underflow (`eps / x_denom²`), `0 * inf = NaN`, and non-finite inputs remain
+  outside this module (`# UNPROVEN:` in `pleio/model.py:202`).
+- `torch.copysign(..., dot)` in `pleio/model.py:214` evaluates `-0.0` to `-√c`
+  and `+0.0` to `+√c`, a `2√c` discontinuity at `0`; `signedSqrtClamped_global_bound`
+  and `engram_kv_coupled_output_bound_global` hold unconditionally for both
+  tie-breakings at `0`.
+- `rtn_sq_err_le_sr_var` holds pointwise per coordinate; it does NOT imply RTN
+  dominates SR under linear accumulation across tiles/heads, where SR's
+  unbiasedness enables `1/γ` variance cancellation while correlated RTN biases
+  can add coherently.
+- `zero_bit_cutoff_dominates` certifies the exact weighted truncation-vs-quantization
+  crossover; the `val <= 1.0` heuristic in `order2_svd_layer2_eval.py:201` is
+  empirical once `16/gs` FP16 scale bits are accounted for.
+- `fp16_scale_rounding_rtn_envelope` handles normal multiplicative scale error
+  `ŝ ∈ [(1-δ)s, (1+δ)s]` including downward clipping overload; subnormal /
+  `step16 == 0` fallback remains outside this module.
 - `bridge_expected_nsr_eq` assumes coordinate-isotropic, cross-head
   uncorrelated random dither on a fixed query `(W, v)`; deterministic hashing
   and adaptive routing remain outside this module.
@@ -950,5 +980,573 @@ theorem signedSqrt_clamp_slope :
     rw [show (1 : ℝ) / 1000000 = (1 / 1000 : ℝ) ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]
   rw [hsq]
   norm_num
+
+/-! ### 10. Overflow-Safe RMS Gate Invariance & Coupled `[W_K; W_V]` Bound (`CM-55`) -/
+
+/-- Exact-real model of the overflow-safe RMS-normalized dot product in
+`pleio/model.py:205-213` with arbitrary positive denominators `dx, dk > 0`. -/
+noncomputable def safeRmsDot {D : ℕ} (x w k : Fin D → ℝ) (eps dx dk : ℝ) : ℝ :=
+  let ux : Fin D → ℝ := fun i => x i / dx
+  let uk : Fin D → ℝ := fun i => k i / dk
+  let rx := Real.sqrt (l2Sq ux / (D : ℝ) + eps / dx ^ 2)
+  let rk := Real.sqrt (l2Sq uk / (D : ℝ) + eps / dk ^ 2)
+  (∑ i : Fin D, ux i * w i * uk i) / (rx * rk * Real.sqrt (D : ℝ))
+
+/-- Exact-real invariance of the `> 1e15` denominator rescaling branch in
+`pleio/model.py:205-213` for all `eps ≥ 0` and `dx, dk > 0`. -/
+theorem safeRmsDot_denom_invariant {D : ℕ} (x w k : Fin D → ℝ)
+    {eps dx dk : ℝ} (heps : 0 ≤ eps) (hdx : 0 < dx) (hdk : 0 < dk) :
+    safeRmsDot x w k eps dx dk = safeRmsDot x w k eps 1 1 := by
+  unfold safeRmsDot
+  have hlx : l2Sq (fun i => x i / dx) = l2Sq x / dx ^ 2 := by
+    unfold l2Sq
+    rw [Finset.sum_div]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    ring
+  have hlk : l2Sq (fun i => k i / dk) = l2Sq k / dk ^ 2 := by
+    unfold l2Sq
+    rw [Finset.sum_div]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    ring
+  have hrx : Real.sqrt (l2Sq (fun i => x i / dx) / (D : ℝ) + eps / dx ^ 2) =
+      Real.sqrt (l2Sq x / (D : ℝ) + eps) / dx := by
+    rw [hlx, show l2Sq x / dx ^ 2 / (D : ℝ) + eps / dx ^ 2 =
+        (l2Sq x / (D : ℝ) + eps) / dx ^ 2 by ring,
+      Real.sqrt_div (add_nonneg (div_nonneg (l2Sq_nonneg x) (Nat.cast_nonneg D)) heps),
+      Real.sqrt_sq (le_of_lt hdx)]
+  have hrk : Real.sqrt (l2Sq (fun i => k i / dk) / (D : ℝ) + eps / dk ^ 2) =
+      Real.sqrt (l2Sq k / (D : ℝ) + eps) / dk := by
+    rw [hlk, show l2Sq k / dk ^ 2 / (D : ℝ) + eps / dk ^ 2 =
+        (l2Sq k / (D : ℝ) + eps) / dk ^ 2 by ring,
+      Real.sqrt_div (add_nonneg (div_nonneg (l2Sq_nonneg k) (Nat.cast_nonneg D)) heps),
+      Real.sqrt_sq (le_of_lt hdk)]
+  have hnum : ∑ i : Fin D, (x i / dx) * w i * (k i / dk) =
+      (∑ i : Fin D, x i * w i * k i) / (dx * dk) := by
+    rw [Finset.sum_div]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    ring
+  simp only [div_one, one_pow]
+  rw [hrx, hrk, hnum]
+  have hdx_ne : dx ≠ 0 := ne_of_gt hdx
+  have hdk_ne : dk ≠ 0 := ne_of_gt hdk
+  rw [show Real.sqrt (l2Sq x / (D : ℝ) + eps) / dx *
+      (Real.sqrt (l2Sq k / (D : ℝ) + eps) / dk) * Real.sqrt (D : ℝ) =
+      (Real.sqrt (l2Sq x / (D : ℝ) + eps) * Real.sqrt (l2Sq k / (D : ℝ) + eps) *
+        Real.sqrt (D : ℝ)) / (dx * dk) by ring]
+  exact div_div_div_cancel_right₀ (mul_ne_zero hdx_ne hdk_ne) _ _
+
+/-- At `eps = 0` and `D > 0`, `safeRmsDot` reduces identically to `exactRmsDot`. -/
+theorem safeRmsDot_zero_eps_eq_exactRmsDot {D : ℕ} (hD : 0 < D) (x w k : Fin D → ℝ)
+    {dx dk : ℝ} (hdx : 0 < dx) (hdk : 0 < dk) :
+    safeRmsDot x w k 0 dx dk = exactRmsDot x w k := by
+  rw [safeRmsDot_denom_invariant x w k le_rfl hdx hdk]
+  unfold safeRmsDot exactRmsDot
+  have hDpos : (0 : ℝ) < (D : ℝ) := Nat.cast_pos.mpr hD
+  have hsD_ne : Real.sqrt (D : ℝ) ≠ 0 := ne_of_gt (Real.sqrt_pos.mpr hDpos)
+  simp only [div_one, zero_div, add_zero]
+  rw [Real.sqrt_div (l2Sq_nonneg x), Real.sqrt_div (l2Sq_nonneg k)]
+  have hden : Real.sqrt (l2Sq x) / Real.sqrt (D : ℝ) *
+      (Real.sqrt (l2Sq k) / Real.sqrt (D : ℝ)) * Real.sqrt (D : ℝ) =
+      Real.sqrt (l2Sq x) * Real.sqrt (l2Sq k) / Real.sqrt (D : ℝ) := by
+    field_simp [hsD_ne]
+  rw [hden, div_div_eq_mul_div, mul_comm, mul_div_assoc]
+
+/-- Clamped signed square-root nonlinearity matching `pleio/model.py:214`. -/
+noncomputable def signedSqrtClamped (c z : ℝ) : ℝ :=
+  if 0 ≤ z then Real.sqrt (max c z) else -Real.sqrt (max c (-z))
+
+private theorem sqrt_sub_abs_le_of_ge {c u v : ℝ} (hc : 0 < c) (hu : c ≤ u) (hv : c ≤ v) :
+    |Real.sqrt u - Real.sqrt v| ≤ |u - v| / (2 * Real.sqrt c) := by
+  have hsu : Real.sqrt c ≤ Real.sqrt u := Real.sqrt_le_sqrt hu
+  have hsv : Real.sqrt c ≤ Real.sqrt v := Real.sqrt_le_sqrt hv
+  have hsc_pos : 0 < Real.sqrt c := Real.sqrt_pos.mpr hc
+  have hsum_pos : 0 < Real.sqrt u + Real.sqrt v := by linarith
+  have hmul : (Real.sqrt u - Real.sqrt v) * (Real.sqrt u + Real.sqrt v) = u - v := by
+    nlinarith [Real.sq_sqrt (le_trans (le_of_lt hc) hu),
+      Real.sq_sqrt (le_trans (le_of_lt hc) hv)]
+  have habs : |Real.sqrt u - Real.sqrt v| * (Real.sqrt u + Real.sqrt v) = |u - v| := by
+    rw [← abs_of_pos hsum_pos, ← abs_mul, hmul]
+  rw [le_div_iff₀ (by positivity)]
+  calc |Real.sqrt u - Real.sqrt v| * (2 * Real.sqrt c)
+      ≤ |Real.sqrt u - Real.sqrt v| * (Real.sqrt u + Real.sqrt v) :=
+          mul_le_mul_of_nonneg_left (by linarith) (abs_nonneg _)
+    _ = |u - v| := habs
+
+private theorem max_sub_abs_le (c a b : ℝ) : |max c a - max c b| ≤ |a - b| := by
+  rcases le_total c a with ha | ha <;> rcases le_total c b with hb | hb
+  · rw [max_eq_right ha, max_eq_right hb]
+  · rw [max_eq_right ha, max_eq_left hb, abs_of_nonneg (by linarith), abs_of_nonneg (by linarith)]
+    linarith
+  · rw [max_eq_left ha, max_eq_right hb, abs_of_nonpos (by linarith), abs_of_nonpos (by linarith)]
+    linarith
+  · rw [max_eq_left ha, max_eq_left hb, sub_self, abs_zero]
+    exact abs_nonneg _
+
+/-- Same-branch `(1 / (2√c))`-Lipschitz bound for `signedSqrtClamped`. Note the
+explicit branch hypothesis `(0 ≤ a ∧ 0 ≤ b) ∨ (a < 0 ∧ b < 0)` (the weaker
+`0 ≤ a * b` fails at `a = 0, b < 0` due to the sign jump at `0`). -/
+theorem signedSqrtClamped_same_sign_lipschitz {c a b : ℝ} (hc : 0 < c)
+    (hbranch : (0 ≤ a ∧ 0 ≤ b) ∨ (a < 0 ∧ b < 0)) :
+    |signedSqrtClamped c a - signedSqrtClamped c b| ≤ |a - b| / (2 * Real.sqrt c) := by
+  unfold signedSqrtClamped
+  rcases hbranch with ⟨ha, hb⟩ | ⟨ha, hb⟩
+  · simp only [ha, hb, ↓reduceIte]
+    exact le_trans (sqrt_sub_abs_le_of_ge hc (le_max_left _ _) (le_max_left _ _))
+      (div_le_div_of_nonneg_right (max_sub_abs_le c a b) (by positivity))
+  · have hna : ¬ 0 ≤ a := not_le_of_gt ha
+    have hnb : ¬ 0 ≤ b := not_le_of_gt hb
+    simp only [hna, hnb, ↓reduceIte]
+    rw [show -Real.sqrt (max c (-a)) - -Real.sqrt (max c (-b)) =
+        -(Real.sqrt (max c (-a)) - Real.sqrt (max c (-b))) by ring, abs_neg]
+    calc |Real.sqrt (max c (-a)) - Real.sqrt (max c (-b))|
+        ≤ |max c (-a) - max c (-b)| / (2 * Real.sqrt c) :=
+            sqrt_sub_abs_le_of_ge hc (le_max_left _ _) (le_max_left _ _)
+      _ ≤ |(-a) - (-b)| / (2 * Real.sqrt c) :=
+            div_le_div_of_nonneg_right (max_sub_abs_le c (-a) (-b)) (by positivity)
+      _ = |a - b| / (2 * Real.sqrt c) := by
+            rw [show (-a) - (-b) = -(a - b) by ring, abs_neg]
+
+/-- Global across-zero bound for `signedSqrtClamped` valid for all `a, b ∈ ℝ`:
+exposes the exact `2√c` discontinuity at `z = 0` (sharp as `a → 0⁺, b → 0⁻`). -/
+theorem signedSqrtClamped_global_bound {c a b : ℝ} (hc : 0 < c) :
+    |signedSqrtClamped c a - signedSqrtClamped c b| ≤
+      |a - b| / (2 * Real.sqrt c) + 2 * Real.sqrt c := by
+  by_cases ha : 0 ≤ a <;> by_cases hb : 0 ≤ b
+  · have := signedSqrtClamped_same_sign_lipschitz hc (Or.inl ⟨ha, hb⟩)
+    linarith [Real.sqrt_nonneg c]
+  · have hblt : b < 0 := lt_of_not_ge hb
+    unfold signedSqrtClamped
+    simp only [ha, hb, ↓reduceIte]
+    have h1 := sqrt_sub_abs_le_of_ge hc (le_max_left c a) (le_refl c)
+    have h2 := sqrt_sub_abs_le_of_ge hc (le_max_left c (-b)) (le_refl c)
+    have hm1 : |max c a - c| ≤ a := by
+      have := max_sub_abs_le c a 0
+      rw [max_eq_left (le_of_lt hc), sub_zero, abs_of_nonneg ha] at this
+      exact this
+    have hm2 : |max c (-b) - c| ≤ -b := by
+      have := max_sub_abs_le c (-b) 0
+      rw [max_eq_left (le_of_lt hc), sub_zero, abs_of_nonneg (show 0 ≤ -b by linarith)] at this
+      exact this
+    have ha_nn : 0 ≤ Real.sqrt (max c a) - Real.sqrt c :=
+      sub_nonneg.mpr (Real.sqrt_le_sqrt (le_max_left c a))
+    have hb_nn : 0 ≤ Real.sqrt (max c (-b)) - Real.sqrt c :=
+      sub_nonneg.mpr (Real.sqrt_le_sqrt (le_max_left c (-b)))
+    have hs1 : Real.sqrt (max c a) - Real.sqrt c ≤ a / (2 * Real.sqrt c) := by
+      rw [abs_of_nonneg ha_nn] at h1
+      exact le_trans h1 (div_le_div_of_nonneg_right hm1 (by positivity))
+    have hs2 : Real.sqrt (max c (-b)) - Real.sqrt c ≤ (-b) / (2 * Real.sqrt c) := by
+      rw [abs_of_nonneg hb_nn] at h2
+      exact le_trans h2 (div_le_div_of_nonneg_right hm2 (by positivity))
+    have hab : |a - b| = a - b := abs_of_nonneg (by linarith)
+    rw [show Real.sqrt (max c a) - -Real.sqrt (max c (-b)) =
+        Real.sqrt (max c a) + Real.sqrt (max c (-b)) by ring,
+      abs_of_nonneg (by linarith [Real.sqrt_nonneg (max c a), Real.sqrt_nonneg (max c (-b))]),
+      hab, show (a - b) / (2 * Real.sqrt c) = a / (2 * Real.sqrt c) + (-b) / (2 * Real.sqrt c) by ring]
+    linarith
+  · have halt : a < 0 := lt_of_not_ge ha
+    unfold signedSqrtClamped
+    simp only [ha, hb, ↓reduceIte]
+    have h1 := sqrt_sub_abs_le_of_ge hc (le_max_left c (-a)) (le_refl c)
+    have h2 := sqrt_sub_abs_le_of_ge hc (le_max_left c b) (le_refl c)
+    have hm1 : |max c (-a) - c| ≤ -a := by
+      have := max_sub_abs_le c (-a) 0
+      rw [max_eq_left (le_of_lt hc), sub_zero, abs_of_nonneg (show 0 ≤ -a by linarith)] at this
+      exact this
+    have hm2 : |max c b - c| ≤ b := by
+      have := max_sub_abs_le c b 0
+      rw [max_eq_left (le_of_lt hc), sub_zero, abs_of_nonneg hb] at this
+      exact this
+    have ha_nn : 0 ≤ Real.sqrt (max c (-a)) - Real.sqrt c :=
+      sub_nonneg.mpr (Real.sqrt_le_sqrt (le_max_left c (-a)))
+    have hb_nn : 0 ≤ Real.sqrt (max c b) - Real.sqrt c :=
+      sub_nonneg.mpr (Real.sqrt_le_sqrt (le_max_left c b))
+    have hs1 : Real.sqrt (max c (-a)) - Real.sqrt c ≤ (-a) / (2 * Real.sqrt c) := by
+      rw [abs_of_nonneg ha_nn] at h1
+      exact le_trans h1 (div_le_div_of_nonneg_right hm1 (by positivity))
+    have hs2 : Real.sqrt (max c b) - Real.sqrt c ≤ b / (2 * Real.sqrt c) := by
+      rw [abs_of_nonneg hb_nn] at h2
+      exact le_trans h2 (div_le_div_of_nonneg_right hm2 (by positivity))
+    have hab : |a - b| = b - a := by
+      rw [abs_of_nonpos (by linarith)]; ring
+    rw [show -Real.sqrt (max c (-a)) - Real.sqrt (max c b) =
+        -(Real.sqrt (max c (-a)) + Real.sqrt (max c b)) by ring, abs_neg,
+      abs_of_nonneg (by linarith [Real.sqrt_nonneg (max c (-a)), Real.sqrt_nonneg (max c b)]),
+      hab, show (b - a) / (2 * Real.sqrt c) = (-a) / (2 * Real.sqrt c) + b / (2 * Real.sqrt c) by ring]
+    linarith
+  · have := signedSqrtClamped_same_sign_lipschitz hc (Or.inr ⟨lt_of_not_ge ha, lt_of_not_ge hb⟩)
+    linarith [Real.sqrt_nonneg c]
+
+/-- Unit-sphere normalization stability: `‖a/‖a‖ - b/‖b‖‖ ≤ 2 ‖a - b‖ / ‖b‖`. -/
+theorem unit_vec_diff_bound {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    {a b : E} (ha : a ≠ 0) (hb : b ≠ 0) :
+    ‖(‖a‖⁻¹ • a) - (‖b‖⁻¹ • b)‖ ≤ 2 * ‖a - b‖ / ‖b‖ := by
+  have hna : 0 < ‖a‖ := norm_pos_iff.mpr ha
+  have hnb : 0 < ‖b‖ := norm_pos_iff.mpr hb
+  have hrew : (‖a‖⁻¹ • a) - (‖b‖⁻¹ • b) =
+      ‖b‖⁻¹ • (a - b) + ((‖b‖ - ‖a‖) / ‖b‖) • (‖a‖⁻¹ • a) := by
+    rw [smul_sub, smul_smul]
+    have hcoeff : (‖b‖ - ‖a‖) / ‖b‖ * ‖a‖⁻¹ = ‖a‖⁻¹ - ‖b‖⁻¹ := by
+      field_simp [ne_of_gt hna, ne_of_gt hnb]
+    rw [hcoeff, sub_smul]
+    abel
+  rw [hrew]
+  calc ‖‖b‖⁻¹ • (a - b) + ((‖b‖ - ‖a‖) / ‖b‖) • (‖a‖⁻¹ • a)‖
+      ≤ ‖‖b‖⁻¹ • (a - b)‖ + ‖((‖b‖ - ‖a‖) / ‖b‖) • (‖a‖⁻¹ • a)‖ := norm_add_le _ _
+    _ = ‖a - b‖ / ‖b‖ + |‖b‖ - ‖a‖| / ‖b‖ := by
+          rw [norm_smul, norm_smul, norm_smul, Real.norm_eq_abs, Real.norm_eq_abs,
+            Real.norm_eq_abs, abs_of_pos (inv_pos.mpr hnb), abs_of_pos (inv_pos.mpr hna),
+            inv_mul_cancel₀ (ne_of_gt hna), mul_one, inv_mul_eq_div, abs_div, abs_of_pos hnb]
+    _ ≤ ‖a - b‖ / ‖b‖ + ‖a - b‖ / ‖b‖ := by
+          have htri : |‖b‖ - ‖a‖| ≤ ‖a - b‖ := by
+            rw [abs_sub_comm]; exact abs_norm_sub_norm_le a b
+          exact add_le_add_right (div_le_div_of_nonneg_right htri (le_of_lt hnb)) _
+    _ = 2 * ‖a - b‖ / ‖b‖ := by ring
+
+private theorem l2Sq_unit_diff_le {D : ℕ} {a b : Fin D → ℝ}
+    (ha : 0 < l2Sq a) (hb : 0 < l2Sq b) :
+    Real.sqrt (l2Sq (fun i => a i / Real.sqrt (l2Sq a) - b i / Real.sqrt (l2Sq b))) ≤
+      2 * Real.sqrt (l2Sq (fun i => a i - b i)) / Real.sqrt (l2Sq b) := by
+  let ea : EuclideanSpace ℝ (Fin D) := WithLp.toLp 2 a
+  let eb : EuclideanSpace ℝ (Fin D) := WithLp.toLp 2 b
+  have hna_eq : ‖ea‖ = Real.sqrt (l2Sq a) := by
+    rw [EuclideanSpace.norm_eq]; unfold l2Sq; congr 1
+    refine Finset.sum_congr rfl fun i _ => ?_
+    simp [ea, Real.norm_eq_abs, sq_abs]
+  have hnb_eq : ‖eb‖ = Real.sqrt (l2Sq b) := by
+    rw [EuclideanSpace.norm_eq]; unfold l2Sq; congr 1
+    refine Finset.sum_congr rfl fun i _ => ?_
+    simp [eb, Real.norm_eq_abs, sq_abs]
+  have hdiff_eq : ‖ea - eb‖ = Real.sqrt (l2Sq (fun i => a i - b i)) := by
+    rw [EuclideanSpace.norm_eq]; unfold l2Sq; congr 1
+    refine Finset.sum_congr rfl fun i _ => ?_
+    simp [ea, eb, Real.norm_eq_abs, sq_abs]
+  have hlhs_eq : ‖(‖ea‖⁻¹ • ea) - (‖eb‖⁻¹ • eb)‖ =
+      Real.sqrt (l2Sq (fun i => a i / Real.sqrt (l2Sq a) - b i / Real.sqrt (l2Sq b))) := by
+    rw [EuclideanSpace.norm_eq]; unfold l2Sq; congr 1
+    refine Finset.sum_congr rfl fun i _ => ?_
+    simp [ea, eb, hna_eq, hnb_eq, Real.norm_eq_abs, sq_abs, inv_mul_eq_div, div_eq_mul_inv, l2Sq]
+  have hna_pos : 0 < ‖ea‖ := by rw [hna_eq]; exact Real.sqrt_pos.mpr ha
+  have hnb_pos : 0 < ‖eb‖ := by rw [hnb_eq]; exact Real.sqrt_pos.mpr hb
+  have hu := unit_vec_diff_bound (norm_pos_iff.mp hna_pos) (norm_pos_iff.mp hnb_pos)
+  rwa [hlhs_eq, hdiff_eq, hnb_eq] at hu
+
+/-- Key-perturbation Lipschitz bound for `exactRmsDot`, exposing the exact
+`√D · Wmax · 2 ‖k̃ - k‖ / ‖k‖` sensitivity factor. -/
+theorem exactRmsDot_key_diff_bound {D : ℕ} (x w k k_tilde : Fin D → ℝ)
+    (Wmax : ℝ) (hW : ∀ i, |w i| ≤ Wmax) (hW0 : 0 ≤ Wmax)
+    (hx : 0 < l2Sq x) (hk : 0 < l2Sq k) (hkt : 0 < l2Sq k_tilde) :
+    |exactRmsDot x w k_tilde - exactRmsDot x w k| ≤
+      Real.sqrt (D : ℝ) * Wmax *
+        (2 * Real.sqrt (l2Sq (fun i => k_tilde i - k i)) / Real.sqrt (l2Sq k)) := by
+  let ux : Fin D → ℝ := fun i => x i / Real.sqrt (l2Sq x)
+  let δ : Fin D → ℝ := fun i => k_tilde i / Real.sqrt (l2Sq k_tilde) - k i / Real.sqrt (l2Sq k)
+  have hrew : exactRmsDot x w k_tilde - exactRmsDot x w k =
+      Real.sqrt (D : ℝ) * ∑ i : Fin D, (ux i * w i) * δ i := by
+    unfold exactRmsDot
+    rw [← mul_sub]
+    congr 1
+    rw [show (∑ i : Fin D, x i * w i * k_tilde i) / (Real.sqrt (l2Sq x) * Real.sqrt (l2Sq k_tilde)) -
+          (∑ i : Fin D, x i * w i * k i) / (Real.sqrt (l2Sq x) * Real.sqrt (l2Sq k)) =
+          ∑ i : Fin D, (x i * w i * k_tilde i / (Real.sqrt (l2Sq x) * Real.sqrt (l2Sq k_tilde)) -
+            x i * w i * k i / (Real.sqrt (l2Sq x) * Real.sqrt (l2Sq k))) by
+      rw [Finset.sum_sub_distrib, Finset.sum_div, Finset.sum_div]]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    simp only [ux, δ]; ring
+  rw [hrew, abs_mul, abs_of_nonneg (Real.sqrt_nonneg _)]
+  have hcs_sq : (∑ i : Fin D, (ux i * w i) * δ i) ^ 2 ≤
+      l2Sq (fun i => ux i * w i) * l2Sq δ :=
+    Finset.sum_mul_sq_le_sq_mul_sq Finset.univ (fun i => ux i * w i) δ
+  have hcs : |∑ i : Fin D, (ux i * w i) * δ i| ≤
+      Real.sqrt (l2Sq (fun i => ux i * w i)) * Real.sqrt (l2Sq δ) := by
+    rw [← Real.sqrt_mul (l2Sq_nonneg _), ← Real.sqrt_sq_eq_abs]
+    exact Real.sqrt_le_sqrt hcs_sq
+  have hux_norm : l2Sq ux = 1 := by
+    unfold l2Sq ux
+    have hsum : ∑ i : Fin D, (x i / Real.sqrt (l2Sq x)) ^ 2 = l2Sq x / (Real.sqrt (l2Sq x)) ^ 2 := by
+      unfold l2Sq; rw [Finset.sum_div]
+      refine Finset.sum_congr rfl fun i _ => by ring
+    rw [hsum, Real.sq_sqrt (le_of_lt hx), div_self (ne_of_gt hx)]
+  have hwux_le : l2Sq (fun i => ux i * w i) ≤ Wmax ^ 2 := by
+    calc l2Sq (fun i => ux i * w i)
+        = ∑ i : Fin D, (ux i) ^ 2 * (w i) ^ 2 := by
+            unfold l2Sq; refine Finset.sum_congr rfl fun i _ => by ring
+      _ ≤ ∑ i : Fin D, (ux i) ^ 2 * Wmax ^ 2 :=
+            Finset.sum_le_sum fun i _ => mul_le_mul_of_nonneg_left
+              (by have := hW i; nlinarith [abs_le.mp this]) (sq_nonneg _)
+      _ = l2Sq ux * Wmax ^ 2 := by rw [← Finset.sum_mul]; rfl
+      _ = Wmax ^ 2 := by rw [hux_norm, one_mul]
+  have hwux_sqrt : Real.sqrt (l2Sq (fun i => ux i * w i)) ≤ Wmax := by
+    calc Real.sqrt (l2Sq (fun i => ux i * w i))
+        ≤ Real.sqrt (Wmax ^ 2) := Real.sqrt_le_sqrt hwux_le
+      _ = Wmax := Real.sqrt_sq hW0
+  have hδ_le := l2Sq_unit_diff_le hkt hk
+  rw [mul_assoc]
+  refine mul_le_mul_of_nonneg_left ?_ (Real.sqrt_nonneg _)
+  calc |∑ i : Fin D, (ux i * w i) * δ i|
+      ≤ Real.sqrt (l2Sq (fun i => ux i * w i)) * Real.sqrt (l2Sq δ) := hcs
+    _ ≤ Wmax * (2 * Real.sqrt (l2Sq (fun i => k_tilde i - k i)) / Real.sqrt (l2Sq k)) :=
+          mul_le_mul hwux_sqrt hδ_le (Real.sqrt_nonneg _) hW0
+
+/-- Coupled `[W_K; W_V]` gate output bound in the same-branch regime (no sign flip
+across `0`), combining `engram_gate_output_bound`, `realSigmoid_lipschitz_quarter`,
+`signedSqrtClamped_same_sign_lipschitz`, and `exactRmsDot_key_diff_bound`. -/
+theorem engram_kv_coupled_output_bound_same_sign {D : ℕ}
+    {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (x_m w k_m k_m_tilde : Fin D → ℝ) (x_out v v_tilde : E)
+    (c Wmax : ℝ) (hc : 0 < c) (hW : ∀ i, |w i| ≤ Wmax) (hW0 : 0 ≤ Wmax)
+    (hx : 0 < l2Sq x_m) (hk : 0 < l2Sq k_m) (hkt : 0 < l2Sq k_m_tilde)
+    (hbranch : (0 ≤ exactRmsDot x_m w k_m_tilde ∧ 0 ≤ exactRmsDot x_m w k_m) ∨
+      (exactRmsDot x_m w k_m_tilde < 0 ∧ exactRmsDot x_m w k_m < 0)) :
+    let g := realSigmoid (signedSqrtClamped c (exactRmsDot x_m w k_m))
+    let g_tilde := realSigmoid (signedSqrtClamped c (exactRmsDot x_m w k_m_tilde))
+    ‖(x_out + g_tilde • v_tilde) - (x_out + g • v)‖ ≤
+      ‖v_tilde - v‖ +
+        (Real.sqrt (D : ℝ) * Wmax / (4 * Real.sqrt c)) *
+          (Real.sqrt (l2Sq (fun i => k_m_tilde i - k_m i)) / Real.sqrt (l2Sq k_m)) * ‖v‖ := by
+  intro g g_tilde
+  have ⟨hg0, hg1⟩ := realSigmoid_mem_Ioo (signedSqrtClamped c (exactRmsDot x_m w k_m_tilde))
+  have h1 := engram_gate_output_bound x_out v v_tilde g g_tilde (le_of_lt hg0) (le_of_lt hg1)
+  have h2 := realSigmoid_lipschitz_quarter
+    (signedSqrtClamped c (exactRmsDot x_m w k_m_tilde))
+    (signedSqrtClamped c (exactRmsDot x_m w k_m))
+  have h3 := signedSqrtClamped_same_sign_lipschitz hc hbranch
+  have h4 := exactRmsDot_key_diff_bound x_m w k_m k_m_tilde Wmax hW hW0 hx hk hkt
+  have hgdiff : |g_tilde - g| ≤
+      (Real.sqrt (D : ℝ) * Wmax / (4 * Real.sqrt c)) *
+        (Real.sqrt (l2Sq (fun i => k_m_tilde i - k_m i)) / Real.sqrt (l2Sq k_m)) := by
+    have hsc_pos : 0 < Real.sqrt c := Real.sqrt_pos.mpr hc
+    calc |g_tilde - g|
+        ≤ |signedSqrtClamped c (exactRmsDot x_m w k_m_tilde) -
+            signedSqrtClamped c (exactRmsDot x_m w k_m)| / 4 := h2
+      _ ≤ (|exactRmsDot x_m w k_m_tilde - exactRmsDot x_m w k_m| / (2 * Real.sqrt c)) / 4 :=
+            div_le_div_of_nonneg_right h3 (by norm_num)
+      _ ≤ (Real.sqrt (D : ℝ) * Wmax *
+            (2 * Real.sqrt (l2Sq (fun i => k_m_tilde i - k_m i)) / Real.sqrt (l2Sq k_m)) /
+            (2 * Real.sqrt c)) / 4 :=
+            div_le_div_of_nonneg_right (div_le_div_of_nonneg_right h4 (by positivity)) (by norm_num)
+      _ = (Real.sqrt (D : ℝ) * Wmax / (4 * Real.sqrt c)) *
+            (Real.sqrt (l2Sq (fun i => k_m_tilde i - k_m i)) / Real.sqrt (l2Sq k_m)) := by
+            field_simp [ne_of_gt hsc_pos]
+  exact le_trans h1 (add_le_add_right (mul_le_mul_of_nonneg_right hgdiff (norm_nonneg v)) _)
+
+/-- Global coupled `[W_K; W_V]` gate output bound valid unconditionally (including
+sign flips across `0`), exposing the `+ (√c / 2) ‖v‖` jump term. -/
+theorem engram_kv_coupled_output_bound_global {D : ℕ}
+    {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (x_m w k_m k_m_tilde : Fin D → ℝ) (x_out v v_tilde : E)
+    (c Wmax : ℝ) (hc : 0 < c) (hW : ∀ i, |w i| ≤ Wmax) (hW0 : 0 ≤ Wmax)
+    (hx : 0 < l2Sq x_m) (hk : 0 < l2Sq k_m) (hkt : 0 < l2Sq k_m_tilde) :
+    let g := realSigmoid (signedSqrtClamped c (exactRmsDot x_m w k_m))
+    let g_tilde := realSigmoid (signedSqrtClamped c (exactRmsDot x_m w k_m_tilde))
+    ‖(x_out + g_tilde • v_tilde) - (x_out + g • v)‖ ≤
+      ‖v_tilde - v‖ +
+        ((Real.sqrt (D : ℝ) * Wmax / (4 * Real.sqrt c)) *
+          (Real.sqrt (l2Sq (fun i => k_m_tilde i - k_m i)) / Real.sqrt (l2Sq k_m)) +
+          Real.sqrt c / 2) * ‖v‖ := by
+  intro g g_tilde
+  have ⟨hg0, hg1⟩ := realSigmoid_mem_Ioo (signedSqrtClamped c (exactRmsDot x_m w k_m_tilde))
+  have h1 := engram_gate_output_bound x_out v v_tilde g g_tilde (le_of_lt hg0) (le_of_lt hg1)
+  have h2 := realSigmoid_lipschitz_quarter
+    (signedSqrtClamped c (exactRmsDot x_m w k_m_tilde))
+    (signedSqrtClamped c (exactRmsDot x_m w k_m))
+  have h3 := signedSqrtClamped_global_bound (a := exactRmsDot x_m w k_m_tilde)
+    (b := exactRmsDot x_m w k_m) hc
+  have h4 := exactRmsDot_key_diff_bound x_m w k_m k_m_tilde Wmax hW hW0 hx hk hkt
+  have hgdiff : |g_tilde - g| ≤
+      (Real.sqrt (D : ℝ) * Wmax / (4 * Real.sqrt c)) *
+        (Real.sqrt (l2Sq (fun i => k_m_tilde i - k_m i)) / Real.sqrt (l2Sq k_m)) +
+        Real.sqrt c / 2 := by
+    have hsc_pos : 0 < Real.sqrt c := Real.sqrt_pos.mpr hc
+    calc |g_tilde - g|
+        ≤ |signedSqrtClamped c (exactRmsDot x_m w k_m_tilde) -
+            signedSqrtClamped c (exactRmsDot x_m w k_m)| / 4 := h2
+      _ ≤ (|exactRmsDot x_m w k_m_tilde - exactRmsDot x_m w k_m| / (2 * Real.sqrt c) +
+            2 * Real.sqrt c) / 4 :=
+            div_le_div_of_nonneg_right h3 (by norm_num)
+      _ ≤ (Real.sqrt (D : ℝ) * Wmax *
+            (2 * Real.sqrt (l2Sq (fun i => k_m_tilde i - k_m i)) / Real.sqrt (l2Sq k_m)) /
+            (2 * Real.sqrt c) + 2 * Real.sqrt c) / 4 :=
+            div_le_div_of_nonneg_right
+              (add_le_add_left (div_le_div_of_nonneg_right h4 (by positivity)) _) (by norm_num)
+      _ = (Real.sqrt (D : ℝ) * Wmax / (4 * Real.sqrt c)) *
+            (Real.sqrt (l2Sq (fun i => k_m_tilde i - k_m i)) / Real.sqrt (l2Sq k_m)) +
+            Real.sqrt c / 2 := by
+            field_simp [ne_of_gt hsc_pos]; ring
+  exact le_trans h1 (add_le_add_right (mul_le_mul_of_nonneg_right hgdiff (norm_nonneg v)) _)
+
+/-! ### 11. Disjoint-Head Table-Level SVD Fusion (`CM-56`) -/
+
+/-- Pre-rotating disjoint per-head table slices by orthogonal `Q h ∈ O(d)` and
+fusing `W' h = W h (Q h)ᵀ` leaves `bridgeSum` identically unchanged for every
+head-consistent lookup `rowOf` and preserves every table row's L2 norm. -/
+theorem disjoint_head_table_rotation_exact {Row : Type*} {H D d : ℕ}
+    (sliceOf : Row → Fin H)
+    (W : Fin H → Matrix (Fin D) (Fin d) ℝ)
+    (Q : Fin H → Matrix (Fin d) (Fin d) ℝ)
+    (hQ : ∀ h : Fin H, Q h ∈ Matrix.orthogonalGroup (Fin d) ℝ)
+    (T : Row → Fin d → ℝ)
+    (rowOf : Fin H → Row)
+    (hcons : ∀ h : Fin H, sliceOf (rowOf h) = h) :
+    let T' : Row → Fin d → ℝ := fun r => (Q (sliceOf r)).mulVec (T r)
+    let W' : Fin H → Matrix (Fin D) (Fin d) ℝ := fun h => W h * (Q h)ᵀ
+    bridgeSum W' (fun h => T' (rowOf h)) = bridgeSum W (fun h => T (rowOf h)) ∧
+      ∀ r : Row, l2Sq (T' r) = l2Sq (T r) := by
+  intro T' W'
+  constructor
+  · unfold bridgeSum
+    refine Finset.sum_congr rfl fun h _ => ?_
+    simp only [W', T', hcons h]
+    rw [Matrix.mulVec_mulVec, Matrix.mul_assoc,
+      (Matrix.mem_orthogonalGroup_iff' (A := Q h)).mp (hQ h), Matrix.mul_one]
+  · intro r
+    exact l2Sq_orthog_mulVec (hQ (sliceOf r)) (T r)
+
+/-- Linearity lift of `disjoint_head_table_rotation_exact` for multi-row per-head
+gathers `∑ r ∈ S h, a h r • T r` with head-consistent sets `S h`. -/
+theorem disjoint_head_table_gather_rotation_exact {Row : Type*} {H D d : ℕ}
+    (sliceOf : Row → Fin H)
+    (W : Fin H → Matrix (Fin D) (Fin d) ℝ)
+    (Q : Fin H → Matrix (Fin d) (Fin d) ℝ)
+    (hQ : ∀ h : Fin H, Q h ∈ Matrix.orthogonalGroup (Fin d) ℝ)
+    (T : Row → Fin d → ℝ)
+    (S : Fin H → Finset Row)
+    (a : Fin H → Row → ℝ)
+    (hcons : ∀ h : Fin H, ∀ r ∈ S h, sliceOf r = h) :
+    let T' : Row → Fin d → ℝ := fun r => (Q (sliceOf r)).mulVec (T r)
+    let W' : Fin H → Matrix (Fin D) (Fin d) ℝ := fun h => W h * (Q h)ᵀ
+    bridgeSum W' (fun h => ∑ r ∈ S h, a h r • T' r) =
+      bridgeSum W (fun h => ∑ r ∈ S h, a h r • T r) := by
+  intro T' W'
+  unfold bridgeSum
+  refine Finset.sum_congr rfl fun h _ => ?_
+  rw [Matrix.mulVec_sum, Matrix.mulVec_sum]
+  refine Finset.sum_congr rfl fun r hr => ?_
+  simp only [Matrix.mulVec_smul, W', T', hcons h r hr]
+  rw [Matrix.mulVec_mulVec, Matrix.mul_assoc,
+    (Matrix.mem_orthogonalGroup_iff' (A := Q h)).mp (hQ h), Matrix.mul_one]
+
+/-! ### 12. Discrete RTN/SR Uniform Quantizer & FP16 Scale-Rounding Envelope (`CM-57`) -/
+
+/-- Unclipped round-to-nearest pointwise error bound `|round(x/s) * s - x| ≤ s / 2`. -/
+theorem rtn_pointwise_error_le {x s : ℝ} (hs : 0 < s) :
+    |((round (x / s) : ℤ) : ℝ) * s - x| ≤ s / 2 := by
+  have hrew : ((round (x / s) : ℤ) : ℝ) * s - x = -((x / s - (round (x / s) : ℝ)) * s) := by
+    field_simp [ne_of_gt hs]; ring
+  rw [hrew, abs_neg, abs_mul, abs_of_pos hs]
+  have hr := abs_sub_round (x / s)
+  linarith [mul_le_mul_of_nonneg_right hr (le_of_lt hs)]
+
+/-- Clipped symmetric `2^b`-level RTN error bound inside the no-overload interval
+`|x| ≤ half * s` (no clipping occurs). -/
+theorem rtn_clipped_error_le {x s half : ℝ} (hs : 0 < s) (hx : |x| ≤ half * s) :
+    let x_clip := max (-(half * s)) (min (half * s) x)
+    |((round (x_clip / s) : ℤ) : ℝ) * s - x| ≤ s / 2 := by
+  intro x_clip
+  have hlo : -(half * s) ≤ x := (abs_le.mp hx).1
+  have hhi : x ≤ half * s := (abs_le.mp hx).2
+  have hclip : x_clip = x := by
+    simp only [x_clip, min_eq_right hhi, max_eq_right hlo]
+  rw [hclip]
+  exact rtn_pointwise_error_le hs
+
+/-- Stochastic-rounding Bernoulli unbiasedness and maximum variance `s² / 4`. -/
+theorem sr_bernoulli_unbiased_and_var_le {u : ℝ} (_hu0 : 0 ≤ u) (_hu1 : u ≤ 1) (fl s : ℝ) :
+    ((1 - u) * fl + u * (fl + 1)) * s = (fl + u) * s ∧
+      s ^ 2 * (u * (1 - u)) ≤ s ^ 2 / 4 := by
+  constructor
+  · ring
+  · have hvar : u * (1 - u) ≤ 1 / 4 := by nlinarith [sq_nonneg (u - 1 / 2)]
+    nlinarith [sq_nonneg s]
+
+/-- Pointwise per-coordinate inequality `(min u (1 - u))² ≤ u(1 - u)` on `[0, 1]`.
+Note: does NOT imply RTN dominates SR under linear accumulation across tiles/heads,
+where SR's unbiasedness enables `1/γ` variance cancellation. -/
+theorem rtn_sq_err_le_sr_var {u : ℝ} (hu0 : 0 ≤ u) (hu1 : u ≤ 1) :
+    (min u (1 - u)) ^ 2 ≤ u * (1 - u) := by
+  rcases le_total u (1 - u) with h | h
+  · rw [min_eq_left h]; nlinarith
+  · rw [min_eq_right h]; nlinarith
+
+/-- Symmetric `2^b`-level quantizer step inflation factor vs continuous `2⁻ᵇ` for `b ≥ 1`. -/
+theorem symmetric_quant_levels_ratio {b : ℕ} (hb : 1 ≤ b) :
+    (1 : ℝ) / ((2 ^ b - 1 : ℕ) : ℝ) ≤ 2 / (2 : ℝ) ^ b ∧
+      ((2 : ℝ) ^ b / ((2 ^ b - 1 : ℕ) : ℝ)) ^ 2 ≤ 4 := by
+  have h2b_ge2 : (2 : ℕ) ≤ 2 ^ b := by
+    calc 2 = 2 ^ 1 := by norm_num
+      _ ≤ 2 ^ b := Nat.pow_le_pow_right (by norm_num) hb
+  have hcast : ((2 ^ b - 1 : ℕ) : ℝ) = (2 : ℝ) ^ b - 1 := by
+    rw [Nat.cast_sub (by omega : 1 ≤ 2 ^ b), Nat.cast_pow, Nat.cast_ofNat, Nat.cast_one]
+  have h2b_r : (2 : ℝ) ≤ (2 : ℝ) ^ b := by exact_mod_cast h2b_ge2
+  have hden_pos : 0 < (2 : ℝ) ^ b - 1 := by linarith
+  have hratio : (2 : ℝ) ^ b / ((2 : ℝ) ^ b - 1) ≤ 2 := by
+    rw [div_le_iff₀ hden_pos]; linarith
+  rw [hcast]
+  constructor
+  · rw [div_le_div_iff₀ hden_pos (by linarith)]; linarith
+  · nlinarith [div_nonneg (show 0 ≤ (2 : ℝ) ^ b by linarith) (le_of_lt hden_pos)]
+
+/-- Tighter symmetric `2^b`-level inflation factor `≤ 16/9` for `b ≥ 2`. -/
+theorem symmetric_quant_levels_ratio_ge2 {b : ℕ} (hb : 2 ≤ b) :
+    ((2 : ℝ) ^ b / ((2 ^ b - 1 : ℕ) : ℝ)) ^ 2 ≤ 16 / 9 := by
+  have h2b_ge4 : (4 : ℕ) ≤ 2 ^ b := by
+    calc 4 = 2 ^ 2 := by norm_num
+      _ ≤ 2 ^ b := Nat.pow_le_pow_right (by norm_num) hb
+  have hcast : ((2 ^ b - 1 : ℕ) : ℝ) = (2 : ℝ) ^ b - 1 := by
+    rw [Nat.cast_sub (by omega : 1 ≤ 2 ^ b), Nat.cast_pow, Nat.cast_ofNat, Nat.cast_one]
+  have h2b_r : (4 : ℝ) ≤ (2 : ℝ) ^ b := by exact_mod_cast h2b_ge4
+  have hden_pos : 0 < (2 : ℝ) ^ b - 1 := by linarith
+  have hratio : (2 : ℝ) ^ b / ((2 : ℝ) ^ b - 1) ≤ 4 / 3 := by
+    rw [div_le_iff₀ hden_pos]; linarith
+  rw [hcast]
+  nlinarith [div_nonneg (show 0 ≤ (2 : ℝ) ^ b by linarith) (le_of_lt hden_pos)]
+
+/-- Exact weighted truncation-vs-quantization crossover matching `svd_prefix_truncation_exact`. -/
+theorem zero_bit_cutoff_dominates {d : ℕ} (B : Finset (Fin d)) (σSq x q : Fin d → ℝ)
+    (hcut : ∑ c ∈ B, σSq c * (x c) ^ 2 < ∑ c ∈ B, σSq c * (q c - x c) ^ 2) :
+    ∑ c ∈ B, σSq c * (0 - x c) ^ 2 < ∑ c ∈ B, σSq c * (q c - x c) ^ 2 := by
+  have heq : ∑ c ∈ B, σSq c * (0 - x c) ^ 2 = ∑ c ∈ B, σSq c * (x c) ^ 2 := by
+    refine Finset.sum_congr rfl fun c _ => by ring
+  rwa [heq]
+
+/-- Combined RTN + multiplicative scale-rounding (`ŝ ∈ [(1-δ)s, (1+δ)s]`) error
+envelope, explicitly capturing downward clipping overload `half · δ · s` when `ŝ < s`. -/
+theorem fp16_scale_rounding_rtn_envelope {x M s s_hat δ half : ℝ}
+    (hs : 0 < s) (hhalf : 0 ≤ half) (hrel : M = half * s) (hx : |x| ≤ M)
+    (hδ0 : 0 ≤ δ) (hδ1 : δ < 1)
+    (hlo : (1 - δ) * s ≤ s_hat) (hhi : s_hat ≤ (1 + δ) * s) :
+    let x_clip := max (-(half * s_hat)) (min (half * s_hat) x)
+    |((round (x_clip / s_hat) : ℤ) : ℝ) * s_hat - x| ≤
+      (1 + δ) * s / 2 + half * δ * s := by
+  intro x_clip
+  have hshat_pos : 0 < s_hat := lt_of_lt_of_le (mul_pos (by linarith) hs) hlo
+  have h1 : |((round (x_clip / s_hat) : ℤ) : ℝ) * s_hat - x_clip| ≤ s_hat / 2 :=
+    rtn_pointwise_error_le hshat_pos
+  have h2 : |x_clip - x| ≤ half * δ * s := by
+    have hx_lo : -(half * s) ≤ x := by linarith [(abs_le.mp hx).1, hrel]
+    have hx_hi : x ≤ half * s := by linarith [(abs_le.mp hx).2, hrel]
+    have hdiff_s : half * (s - s_hat) ≤ half * δ * s := by
+      have : s - s_hat ≤ δ * s := by linarith
+      nlinarith
+    have hbound : 0 ≤ half * δ * s := by positivity
+    by_cases hgt : half * s_hat < x
+    · have hxc : x_clip = half * s_hat := by
+        simp only [x_clip, min_eq_left (le_of_lt hgt),
+          max_eq_right (show -(half * s_hat) ≤ half * s_hat by nlinarith)]
+      rw [hxc, abs_of_nonpos (by linarith)]; linarith
+    · by_cases hlt : x < -(half * s_hat)
+      · have hxc : x_clip = -(half * s_hat) := by
+          simp only [x_clip, min_eq_right (show x ≤ half * s_hat by linarith),
+            max_eq_left (le_of_lt hlt)]
+        rw [hxc, abs_of_nonneg (by linarith)]; linarith
+      · have hxc : x_clip = x := by
+          simp only [x_clip, min_eq_right (le_of_not_gt hgt),
+            max_eq_right (le_of_not_gt hlt)]
+        rw [hxc, sub_self, abs_zero]; exact hbound
+  have htri : |((round (x_clip / s_hat) : ℤ) : ℝ) * s_hat - x| ≤
+      |((round (x_clip / s_hat) : ℤ) : ℝ) * s_hat - x_clip| + |x_clip - x| := by
+    rw [show ((round (x_clip / s_hat) : ℤ) : ℝ) * s_hat - x =
+        (((round (x_clip / s_hat) : ℤ) : ℝ) * s_hat - x_clip) + (x_clip - x) by ring]
+    exact abs_add_le _ _
+  linarith
 
 end LaserCortex.ConditionalMemory.BridgeDither

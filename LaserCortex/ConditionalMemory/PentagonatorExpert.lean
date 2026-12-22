@@ -588,6 +588,147 @@ runtime's refresh interval is safe iff 2δ < enter - exit_, the hysteresis margi
 theorem gap_drift_retention (gap_t0 τ δ : ℝ) (hgap : gap_t0 ≥ τ) (_hδ : δ ≥ 0) :
     gap_t0 - 2 * δ ≥ τ - 2 * δ := by linarith
 
+/-! ## Cross-entropy, perplexity & greedy-margin envelopes (`CM-30`)
+
+Exact-real Lean promotion of `docs/LSE-PPL-GAP.md` §2: converts certified LSE
+error budgets on `Δ = lseFin z - L_hat` directly into two-sided (and sharper
+one-sided MAX-regime) cross-entropy shifts (nats), multiplicative perplexity
+ratios, tight `2ε` L∞ logit-perturbation bounds, and greedy argmax stability.
+IEEE-754 / fp8 arithmetic and downstream model quality remain outside scope. -/
+
+/-- Exact softmax cross-entropy (nats): `CE(z, t) = lseFin z - z t`. -/
+noncomputable def crossEntropy {E : ℕ} (z : Fin E → ℝ) (t : Fin E) : ℝ :=
+  lseFin z - z t
+
+/-- Exact perplexity: `ppl(z, t) = exp(CE(z, t))`. -/
+noncomputable def perplexity {E : ℕ} (z : Fin E → ℝ) (t : Fin E) : ℝ :=
+  Real.exp (crossEntropy z t)
+
+/-- Approximate cross-entropy using normalizer estimate `L_hat`. -/
+def approxCrossEntropy (L_hat z_t : ℝ) : ℝ :=
+  L_hat - z_t
+
+/-- Approximate perplexity using normalizer estimate `L_hat`. -/
+noncomputable def approxPerplexity (L_hat z_t : ℝ) : ℝ :=
+  Real.exp (approxCrossEntropy L_hat z_t)
+
+theorem crossEntropy_nonneg {E : ℕ} (z : Fin E → ℝ) (t : Fin E) :
+    0 ≤ crossEntropy z t := by
+  unfold crossEntropy
+  rw [lseFin_shift z t]
+  have h1 : (1 : ℝ) ≤ ∑ j : Fin E, Real.exp (z j - z t) := by
+    rw [← Finset.add_sum_erase _ _ (Finset.mem_univ t), sub_self, Real.exp_zero]
+    linarith [Finset.sum_nonneg (s := Finset.univ.erase t)
+      (fun j _ => Real.exp_nonneg (z j - z t))]
+  linarith [Real.log_nonneg h1]
+
+theorem perplexity_ge_one {E : ℕ} (z : Fin E → ℝ) (t : Fin E) :
+    1 ≤ perplexity z t :=
+  Real.one_le_exp (crossEntropy_nonneg z t)
+
+theorem crossEntropy_shift_exact {E : ℕ} (z : Fin E → ℝ) (t : Fin E) (L_hat : ℝ) :
+    approxCrossEntropy L_hat (z t) - crossEntropy z t = -(lseFin z - L_hat) := by
+  unfold approxCrossEntropy crossEntropy; ring
+
+theorem perplexity_ratio_exact {E : ℕ} (z : Fin E → ℝ) (t : Fin E) (L_hat : ℝ) :
+    approxPerplexity L_hat (z t) / perplexity z t = Real.exp (-(lseFin z - L_hat)) := by
+  unfold approxPerplexity perplexity
+  rw [← Real.exp_sub, crossEntropy_shift_exact]
+
+theorem ce_ppl_two_sided_envelope {E : ℕ} (z : Fin E → ℝ) (t : Fin E)
+    (L_hat η_lo η_hi : ℝ)
+    (hlo : -η_lo ≤ lseFin z - L_hat) (hhi : lseFin z - L_hat ≤ η_hi) :
+    (-η_hi ≤ approxCrossEntropy L_hat (z t) - crossEntropy z t ∧
+      approxCrossEntropy L_hat (z t) - crossEntropy z t ≤ η_lo) ∧
+    (Real.exp (-η_hi) ≤ approxPerplexity L_hat (z t) / perplexity z t ∧
+      approxPerplexity L_hat (z t) / perplexity z t ≤ Real.exp η_lo) := by
+  rw [crossEntropy_shift_exact, perplexity_ratio_exact]
+  exact ⟨⟨by linarith, by linarith⟩,
+    ⟨Real.exp_le_exp.mpr (by linarith), Real.exp_le_exp.mpr (by linarith)⟩⟩
+
+/-- Sharper one-sided MAX-regime CE & perplexity envelope matching
+`docs/LSE-PPL-GAP.md` §2.1 line 79 (with `Δ = lseFin z - L_hat`). -/
+theorem ce_ppl_max_regime_envelope {E : ℕ} (z : Fin E → ℝ) (j₀ t : Fin E)
+    (c L_hat η : ℝ)
+    (hsep : ∀ j, j ≠ j₀ → z j + c ≤ z j₀)
+    (hlo : -η ≤ z j₀ - L_hat) (hhi : z j₀ - L_hat ≤ η) :
+    let B := ((E : ℝ) - 1) * Real.exp (-c) + η
+    (-B ≤ approxCrossEntropy L_hat (z t) - crossEntropy z t ∧
+      approxCrossEntropy L_hat (z t) - crossEntropy z t ≤ η) ∧
+    (Real.exp (-B) ≤ approxPerplexity L_hat (z t) / perplexity z t ∧
+      approxPerplexity L_hat (z t) / perplexity z t ≤ Real.exp η) := by
+  intro B
+  have hmax_le : z j₀ ≤ lseFin z := by
+    have := crossEntropy_nonneg z j₀
+    unfold crossEntropy at this
+    linarith
+  have hub := lse_max_regime_bound z j₀ c hsep
+  exact ce_ppl_two_sided_envelope z t L_hat η B (by linarith) (by linarith)
+
+/-- `lseFin` is 1-Lipschitz in `ℓ∞` on nonempty finite index types. -/
+theorem lseFin_lipschitz_linf {E : ℕ} (hE : 0 < E) (z z_hat : Fin E → ℝ)
+    {ε : ℝ} (hε : ∀ j, |z_hat j - z j| ≤ ε) :
+    |lseFin z_hat - lseFin z| ≤ ε := by
+  let j₀ : Fin E := ⟨0, hE⟩
+  have hsum_z_pos : 0 < ∑ j : Fin E, Real.exp (z j) := sum_exp_pos_fin z j₀
+  have hsum_zh_pos : 0 < ∑ j : Fin E, Real.exp (z_hat j) := sum_exp_pos_fin z_hat j₀
+  have hup : lseFin z_hat - lseFin z ≤ ε := by
+    have hle : ∑ j : Fin E, Real.exp (z_hat j) ≤
+        Real.exp ε * ∑ j : Fin E, Real.exp (z j) := by
+      rw [Finset.mul_sum]
+      refine Finset.sum_le_sum fun j _ => ?_
+      rw [← Real.exp_add]
+      exact Real.exp_le_exp.mpr (by linarith [(abs_le.mp (hε j)).2])
+    have := Real.log_le_log hsum_zh_pos hle
+    rw [Real.log_mul (ne_of_gt (Real.exp_pos ε)) (ne_of_gt hsum_z_pos), Real.log_exp] at this
+    unfold lseFin; linarith
+  have hdn : lseFin z - lseFin z_hat ≤ ε := by
+    have hle : ∑ j : Fin E, Real.exp (z j) ≤
+        Real.exp ε * ∑ j : Fin E, Real.exp (z_hat j) := by
+      rw [Finset.mul_sum]
+      refine Finset.sum_le_sum fun j _ => ?_
+      rw [← Real.exp_add]
+      exact Real.exp_le_exp.mpr (by linarith [(abs_le.mp (hε j)).1])
+    have := Real.log_le_log hsum_z_pos hle
+    rw [Real.log_mul (ne_of_gt (Real.exp_pos ε)) (ne_of_gt hsum_zh_pos), Real.log_exp] at this
+    unfold lseFin; linarith
+  exact abs_le.mpr ⟨by linarith, hup⟩
+
+/-- Tight `ℓ∞` logit-perturbation Lipschitz bound on cross-entropy (constant `2`)
+and perplexity ratio (`exp(±2ε)`). -/
+theorem ce_logit_perturbation_lipschitz {E : ℕ} (z z_hat : Fin E → ℝ) (t : Fin E)
+    {ε : ℝ} (hε : ∀ j, |z_hat j - z j| ≤ ε) :
+    |crossEntropy z_hat t - crossEntropy z t| ≤ 2 * ε ∧
+      Real.exp (-2 * ε) ≤ perplexity z_hat t / perplexity z t ∧
+      perplexity z_hat t / perplexity z t ≤ Real.exp (2 * ε) := by
+  have hE : 0 < E := Nat.lt_of_le_of_lt (Nat.zero_le _) t.isLt
+  have hl := lseFin_lipschitz_linf hE z z_hat hε
+  have hce : |crossEntropy z_hat t - crossEntropy z t| ≤ 2 * ε := by
+    have hrew : crossEntropy z_hat t - crossEntropy z t =
+        (lseFin z_hat - lseFin z) - (z_hat t - z t) := by
+      unfold crossEntropy; ring
+    rw [hrew]
+    exact le_trans (abs_sub _ _) (by linarith [hε t])
+  refine ⟨hce, ?_, ?_⟩
+  · unfold perplexity
+    rw [← Real.exp_sub]
+    exact Real.exp_le_exp.mpr (by linarith [(abs_le.mp hce).1])
+  · unfold perplexity
+    rw [← Real.exp_sub]
+    exact Real.exp_le_exp.mpr (by linarith [(abs_le.mp hce).2])
+
+/-- Strict greedy argmax stability when `2ε < m` under `ℓ∞` logit perturbation `ε`. -/
+theorem greedy_token_margin_preserved {E : ℕ} (z z_hat : Fin E → ℝ) (t : Fin E)
+    {m ε : ℝ}
+    (hmargin : ∀ j, j ≠ t → z j + m ≤ z t)
+    (hε : ∀ j, |z_hat j - z j| ≤ ε)
+    (hlt : 2 * ε < m) :
+    ∀ j, j ≠ t → z_hat j < z_hat t := by
+  intro j hj
+  have h1 := (abs_le.mp (hε j)).2
+  have h2 := (abs_le.mp (hε t)).1
+  linarith [hmargin j hj]
+
 /-! ## Pipeline non-holonomy certification: 1-coboundary loop holonomy, rigid gauge invariance, and complex Fisher-zero boundaries
 
 This section formalizes the algebraic foundations of pipeline certification across physical

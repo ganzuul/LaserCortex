@@ -282,6 +282,35 @@ should be treated as a regression against CLAIMS.
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.realSigmoid_mem_Ioo
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.realSigmoid_lipschitz_quarter
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.signedSqrt_clamp_slope
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.safeRmsDot_denom_invariant
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.safeRmsDot_zero_eps_eq_exactRmsDot
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.signedSqrtClamped_same_sign_lipschitz
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.signedSqrtClamped_global_bound
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.unit_vec_diff_bound
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.exactRmsDot_key_diff_bound
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.engram_kv_coupled_output_bound_same_sign
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.engram_kv_coupled_output_bound_global
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.disjoint_head_table_rotation_exact
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.disjoint_head_table_gather_rotation_exact
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.rtn_pointwise_error_le
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.rtn_clipped_error_le
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.sr_bernoulli_unbiased_and_var_le
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.rtn_sq_err_le_sr_var
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.symmetric_quant_levels_ratio
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.symmetric_quant_levels_ratio_ge2
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.zero_bit_cutoff_dominates
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.fp16_scale_rounding_rtn_envelope
+
+-- PentagonatorExpert CM-30 (CE / perplexity / greedy margin)
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.crossEntropy_nonneg
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.perplexity_ge_one
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.crossEntropy_shift_exact
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.perplexity_ratio_exact
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.ce_ppl_two_sided_envelope
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.ce_ppl_max_regime_envelope
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.lseFin_lipschitz_linf
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.ce_logit_perturbation_lipschitz
+#print axioms LaserCortex.ConditionalMemory.PentagonatorExpert.greedy_token_margin_preserved
 
 -- FirewallDominance
 #print axioms LaserCortex.ConditionalMemory.FirewallDominance.tombstone_monotone
