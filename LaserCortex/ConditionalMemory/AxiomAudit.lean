@@ -68,7 +68,7 @@ Kernel structure (LseKernel): `nextPow2_ge`, `hasColPad_iff`,
 `kernelLSE_uniform_eq`, `rowRangeAsBuilt_nonpow2`,
 `tileBranch_not_uniform_of_top_range`.
 
-Dithered tiles & Haar skyline (TileDither): `coherence_nonneg`,
+Dithered tiles & Sigma-Delta bounds (TileDither): `coherence_nonneg`,
 `coherence_le_card`,
 `coherence_orthogonal`, `coherence_aligned_equal`, `expected_nsr_le`,
 `chebyshev_nsr_tail`, `uncorrelated_fails_hoeffding`,
@@ -79,24 +79,27 @@ Dithered tiles & Haar skyline (TileDither): `coherence_nonneg`,
 `strong_convex_premature_nonlinearity_bias`, `sigmaDelta_full_block_sum`,
 `sigmaDelta_full_block_bound`, `sigmaDelta_relative_decay`,
 `sigmaDelta_fragmentation_bound`, `sigmaDelta_fragmentation_bound_zero_mem`,
-`sigmaDelta_abel_weighted_bound`, `sigmaDelta_alternating_weights_blowup`,
-`coherence_eq_haar_dc`, `haar_parseval`, `sigmaDelta_haar_dc`,
-`sigmaDelta_haar_detail`, `sigmaDelta_haar_detail_expected_interior`,
-`sigmaDelta_haar_detail_expected_boundary`,
-`white_dither_haar_detail_expected`, `haar_skyline_crossover_interior`,
-`haar_skyline_crossover_boundary`.
+`sigmaDelta_abel_weighted_bound`, `sigmaDelta_alternating_weights_blowup`.
 
-Bridge invariance groups & NSR (BridgeDither): `bridgeCoherence_nonneg`,
+Bridge invariance groups, NSR & spectral bit allocation (BridgeDither):
+`bridgeCoherence_nonneg`,
 `bridgeCoherence_le_heads`, `bridgeSubspaceGain_nonneg`,
 `coherence_perm_invariant`, `coherence_pos_scale_invariant`,
-`runCount_not_perm_invariant`, `haar_dc_pair_swap_invariant`,
-`haar_detail_energy_pair_swap_invariant`, `haar_detail_not_perm_invariant`,
+`runCount_not_perm_invariant`,
 `l2Sq_orthog_mulVec`, `frobSq_mul_orthog`, `frobSq_orthog_mul`,
 `bridgeSum_gl_gauge_invariant`, `bridgeSum_head_perm_invariant`,
 `bridgeCoherence_head_perm_invariant`, `bridgeSubspaceGain_head_perm_invariant`,
 `bridge_conformal_orthog_invariance`, `bridge_output_orthog_invariance`,
 `bridge_kernel_annihilation`, `bridge_single_head_isotropic_mse`,
 `bridge_basis_diag_mse`, `bridge_expected_nsr_eq`, `bridge_expected_nsr_le`,
+`colEnergy_nonneg`, `sum_colEnergy_eq_frobSq`, `orthog_cols_l2Sq_mulVec`,
+`svd_prefix_truncation_exact`, `band_alloc_mse_lower_bound`,
+`bandOptBits_budget`, `bandOptBits_equalizes_error`,
+`bandOptBits_achieves_lower_bound`, `band_alloc_gain_eq_am_div_gm`,
+`band_alloc_gain_ge_one`, `band_alloc_bits_saved`,
+`coordBandMSE_young_perm_invariant`, `coordBandMSE_cross_band_swap_worse`,
+`bandMaxSq_mono`, `per_band_scale_mse_le_global`,
+`per_band_scale_mse_lt_global`, `crest_factor_l2Sq_bounds`,
 `exactRmsDot_pos_scale_invariant`, `engram_gate_output_bound`,
 `realSigmoid_mem_Ioo`, `realSigmoid_lipschitz_quarter`,
 `signedSqrt_clamp_slope`.
@@ -214,15 +217,6 @@ should be treated as a regression against CLAIMS.
 #print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_fragmentation_bound_zero_mem
 #print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_abel_weighted_bound
 #print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_alternating_weights_blowup
-#print axioms LaserCortex.ConditionalMemory.TileDither.coherence_eq_haar_dc
-#print axioms LaserCortex.ConditionalMemory.TileDither.haar_parseval
-#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_haar_dc
-#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_haar_detail
-#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_haar_detail_expected_interior
-#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_haar_detail_expected_boundary
-#print axioms LaserCortex.ConditionalMemory.TileDither.white_dither_haar_detail_expected
-#print axioms LaserCortex.ConditionalMemory.TileDither.haar_skyline_crossover_interior
-#print axioms LaserCortex.ConditionalMemory.TileDither.haar_skyline_crossover_boundary
 
 -- BridgeDither
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.bridgeCoherence_nonneg
@@ -231,9 +225,6 @@ should be treated as a regression against CLAIMS.
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.coherence_perm_invariant
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.coherence_pos_scale_invariant
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.runCount_not_perm_invariant
-#print axioms LaserCortex.ConditionalMemory.BridgeDither.haar_dc_pair_swap_invariant
-#print axioms LaserCortex.ConditionalMemory.BridgeDither.haar_detail_energy_pair_swap_invariant
-#print axioms LaserCortex.ConditionalMemory.BridgeDither.haar_detail_not_perm_invariant
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.l2Sq_orthog_mulVec
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.frobSq_mul_orthog
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.frobSq_orthog_mul
@@ -248,6 +239,23 @@ should be treated as a regression against CLAIMS.
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.bridge_basis_diag_mse
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.bridge_expected_nsr_eq
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.bridge_expected_nsr_le
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.colEnergy_nonneg
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.sum_colEnergy_eq_frobSq
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.orthog_cols_l2Sq_mulVec
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.svd_prefix_truncation_exact
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.band_alloc_mse_lower_bound
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bandOptBits_budget
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bandOptBits_equalizes_error
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bandOptBits_achieves_lower_bound
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.band_alloc_gain_eq_am_div_gm
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.band_alloc_gain_ge_one
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.band_alloc_bits_saved
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.coordBandMSE_young_perm_invariant
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.coordBandMSE_cross_band_swap_worse
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bandMaxSq_mono
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.per_band_scale_mse_le_global
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.per_band_scale_mse_lt_global
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.crest_factor_l2Sq_bounds
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.exactRmsDot_pos_scale_invariant
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.engram_gate_output_bound
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.realSigmoid_mem_Ioo

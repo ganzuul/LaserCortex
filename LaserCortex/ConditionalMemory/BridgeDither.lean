@@ -11,22 +11,34 @@ the exact invariance group tower across the memory hierarchy levels:
 1. **Level 2a — Unordered linear gather (`S_n × ℝ_{>0}`):**
    `coherence_perm_invariant`, `coherence_pos_scale_invariant`, plus negative
    control `runCount_not_perm_invariant` showing `ΣΔ` breaks `S_K`.
-2. **Level 2b — Dyadic Haar subband symmetry (`Aut(T_J)`):**
-   `haar_dc_pair_swap_invariant`, `haar_detail_energy_pair_swap_invariant`, plus
-   negative control `haar_detail_not_perm_invariant` showing non-dyadic swaps
-   break Haar detail energy.
+2. **Level 2b — Spectral-band Young-subgroup symmetry (`∏_m S_{|B_m|}`):**
+   `coordBandMSE_young_perm_invariant`, plus negative control
+   `coordBandMSE_cross_band_swap_worse` showing swapping a high-weight
+   coordinate with a low-weight coordinate across unequal bit-width bands
+   strictly increases distortion.
 3. **Level 1↔2 — Block-linear bridge gauge (`GL(d)^H ⋊ S_H`) &
    conformal-orthogonal subgroup (`(ℝ_{>0} × O(d))^H ⋊ S_H`):**
    `l2Sq_orthog_mulVec`, `frobSq_mul_orthog`, `frobSq_orthog_mul`,
    `bridgeSum_gl_gauge_invariant`, `bridgeSum_head_perm_invariant`,
    `bridgeCoherence_head_perm_invariant`, `bridgeSubspaceGain_head_perm_invariant`,
    `bridge_conformal_orthog_invariance`, `bridge_output_orthog_invariance`.
-4. **2-coordinate bridge NSR law & orthogonal/Haar basis MSE:**
+4. **2-coordinate bridge NSR law & orthogonal basis MSE:**
    `bridgeCoherence_nonneg`, `bridgeCoherence_le_heads`,
    `bridgeSubspaceGain_nonneg`, `bridge_kernel_annihilation`,
    `bridge_single_head_isotropic_mse`, `bridge_basis_diag_mse`,
    `bridge_expected_nsr_eq`, `bridge_expected_nsr_le`.
-5. **Level 0 — Gate interface (`engram_gate_apply`):**
+5. **Deterministic SVD-column Parseval & prefix truncation:**
+   `colEnergy_nonneg`, `sum_colEnergy_eq_frobSq`, `orthog_cols_l2Sq_mulVec`,
+   `svd_prefix_truncation_exact`.
+6. **Per-band continuous water-filling optimality (weighted AM-GM):**
+   `band_alloc_mse_lower_bound`, `bandOptBits_budget`,
+   `bandOptBits_equalizes_error`, `bandOptBits_achieves_lower_bound`,
+   `band_alloc_gain_eq_am_div_gm`, `band_alloc_gain_ge_one`,
+   `band_alloc_bits_saved`.
+7. **Crest-factor inflation & per-band scale dominance:**
+   `bandMaxSq_mono`, `per_band_scale_mse_le_global`,
+   `per_band_scale_mse_lt_global`, `crest_factor_l2Sq_bounds`.
+8. **Level 0 — Gate interface (`engram_gate_apply`):**
    `exactRmsDot_pos_scale_invariant`, `engram_gate_output_bound`,
    `realSigmoid_mem_Ioo`, `realSigmoid_lipschitz_quarter`,
    `signedSqrt_clamp_slope`.
@@ -44,11 +56,24 @@ compiler-trust axioms (standard three axioms only: `propext`,
 - `bridge_expected_nsr_eq` assumes coordinate-isotropic, cross-head
   uncorrelated random dither on a fixed query `(W, v)`; deterministic hashing
   and adaptive routing remain outside this module.
-- `bridge_basis_diag_mse` quantifies over any orthogonal `Q ∈ O(d)` (covering
-  both 1D Haar `H_d` and SVD right-singular basis `V_hᵀ`); SVD existence itself
-  is not re-proved here.
+- `bridge_basis_diag_mse` quantifies over any orthogonal `Q ∈ O(d)` (e.g.
+  SVD right-singular basis `V_hᵀ`); SVD existence itself is not re-proved here.
+- `svd_prefix_truncation_exact` is a **deterministic realization** theorem
+  (holds for fixed pack-time dither or round-to-nearest, closing the
+  randomized-`FinProb` gap in `TileDither.lean`).
+- `bandOptBits` solves the continuous unconstrained rate-distortion model
+  `∑ n_m w_m 4^(-b_m)` over strictly positive non-nullspace weights `w_m > 0`
+  (rank-deficient/nullspace coordinates `σ_c = 0` are peeled off first via
+  `bridge_kernel_annihilation`). Discrete codecs clamp `b_m ≥ 0`, round to
+  integer bits, pay `16/gs` bpp FP16 scale overhead on active bands, and
+  switch `b_m = 0` to deterministic truncation energy via
+  `svd_prefix_truncation_exact`; uniform `2^b`-level quantizers scale as
+  `(2^b - 1)⁻¹` rather than exact `2⁻ᵇ`.
+- `per_band_scale_mse_le_global` compares per-band vs global max-abs scaling
+  at equal bit-width (omitting extra scale bytes); `crest_factor_l2Sq_bounds`
+  bounds worst-case single-scale inflation up to `d×`.
 
-Register: `engram-lse/docs/CLAIMS.md` (`CM-39`…`CM-44`).
+Register: `engram-lse/docs/CLAIMS.md` (`CM-39`, `CM-41`–`CM-48`; `CM-40` retired).
 -/
 
 namespace LaserCortex.ConditionalMemory.BridgeDither
@@ -175,121 +200,6 @@ theorem runCount_not_perm_invariant :
     let S₂ : Finset ℕ := S₁.map (Equiv.swap 1 2).toEmbedding
     runCount S₁ = 1 ∧ runCount S₂ = 2 ∧ runCount S₁ ≠ runCount S₂ := by
   decide
-
-/-! #### Level 2b: Dyadic Haar subband symmetry (`Aut(T_J)`) vs non-dyadic breaking -/
-
-/-- Sibling swap inside every adjacent dyadic pair `(2k, 2k+1)`. -/
-def pairSwap {E : Type*} (x : ℕ → E) (i : ℕ) : E :=
-  if i % 2 = 0 then x (i + 1) else x (i - 1)
-
-private theorem pairSwap_pair_add {E : Type*} [AddCommMonoid E] (x : ℕ → E) (k : ℕ) :
-    pairSwap x (2 * k) + pairSwap x (2 * k + 1) = x (2 * k) + x (2 * k + 1) := by
-  have heven : (2 * k) % 2 = 0 := by omega
-  have hodd : (2 * k + 1) % 2 ≠ 0 := by omega
-  simp [pairSwap, heven, add_comm]
-
-private theorem pairSwap_pair_sub {E : Type*} [AddCommGroup E] (x : ℕ → E) (k : ℕ) :
-    pairSwap x (2 * k) - pairSwap x (2 * k + 1) = -(x (2 * k) - x (2 * k + 1)) := by
-  have heven : (2 * k) % 2 = 0 := by omega
-  simp [pairSwap, heven]
-
-private theorem sum_range_two_mul_pair {E : Type*} [AddCommMonoid E] (m : ℕ) (f : ℕ → E) :
-    ∑ i ∈ Finset.range (2 * m), f i = ∑ k ∈ Finset.range m, (f (2 * k) + f (2 * k + 1)) := by
-  induction m with
-  | zero => simp
-  | succ m ih =>
-      rw [show 2 * (m + 1) = 2 * m + 1 + 1 by ring, Finset.sum_range_succ, Finset.sum_range_succ,
-        ih, Finset.sum_range_succ, add_assoc]
-
-private theorem sum_Ico_pairSwap_eq {E : Type*} [AddCommMonoid E] (a m : ℕ) (x : ℕ → E) :
-    ∑ i ∈ Finset.Ico (2 * a) (2 * (a + m)), pairSwap x i =
-      ∑ i ∈ Finset.Ico (2 * a) (2 * (a + m)), x i := by
-  have hset : Finset.Ico (2 * a) (2 * (a + m)) =
-      (Finset.range (2 * m)).image (fun t => 2 * a + t) := by
-    ext t
-    simp only [Finset.mem_Ico, Finset.mem_image, Finset.mem_range]
-    constructor
-    · intro h; exact ⟨t - 2 * a, by omega, by omega⟩
-    · rintro ⟨s, hs, rfl⟩; omega
-  rw [hset, Finset.sum_image (fun _ _ _ _ h => by omega),
-    Finset.sum_image (fun _ _ _ _ h => by omega),
-    sum_range_two_mul_pair, sum_range_two_mul_pair]
-  refine Finset.sum_congr rfl fun k _ => ?_
-  have h1 : 2 * a + 2 * k = 2 * (a + k) := by ring
-  have h2 : 2 * a + (2 * k + 1) = 2 * (a + k) + 1 := by ring
-  rw [h1, h2]
-  exact pairSwap_pair_add x (a + k)
-
-theorem haar_dc_pair_swap_invariant {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-    (J : ℕ) (x : ℕ → E) :
-    haarDC (J + 1) (pairSwap x) = haarDC (J + 1) x := by
-  unfold haarDC
-  congr 1
-  rw [show 2 ^ (J + 1) = 2 * 2 ^ J by ring, sum_range_two_mul_pair, sum_range_two_mul_pair]
-  refine Finset.sum_congr rfl fun k _ => pairSwap_pair_add x k
-
-theorem haar_detail_energy_pair_swap_invariant {E : Type*}
-    [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-    (J j : ℕ) (hj : j < J + 1) (x : ℕ → E) :
-    ∑ k ∈ Finset.range (2 ^ j), ‖haarDetail (J + 1) j k (pairSwap x)‖ ^ 2 =
-      ∑ k ∈ Finset.range (2 ^ j), ‖haarDetail (J + 1) j k x‖ ^ 2 := by
-  refine Finset.sum_congr rfl fun k _ => ?_
-  by_cases hlt : j < J
-  · have hlen1 : 2 ^ (J + 1 - j) = 2 * 2 ^ (J - j) := by
-      rw [show J + 1 - j = (J - j) + 1 by omega, pow_succ]; ring
-    have hhalf : 2 ^ (J - j) = 2 * 2 ^ (J - 1 - j) := by
-      rw [show J - j = (J - 1 - j) + 1 by omega, pow_succ]; ring
-    have hdet : haarDetail (J + 1) j k (pairSwap x) = haarDetail (J + 1) j k x := by
-      unfold haarDetail
-      congr 1
-      rw [hlen1, show J + 1 - 1 = J from Nat.add_sub_cancel J 1]
-      congr 1
-      · rw [show k * (2 * 2 ^ (J - j)) = 2 * (k * 2 ^ (J - j)) by ring,
-          show 2 * (k * 2 ^ (J - j)) + 2 ^ (J - j) =
-            2 * (k * 2 ^ (J - j) + 2 ^ (J - 1 - j)) by rw [hhalf]; ring]
-        exact sum_Ico_pairSwap_eq (k * 2 ^ (J - j)) (2 ^ (J - 1 - j)) x
-      · rw [show k * (2 * 2 ^ (J - j)) + 2 ^ (J - j) =
-            2 * (k * 2 ^ (J - j) + 2 ^ (J - 1 - j)) by rw [hhalf]; ring,
-          show k * (2 * 2 ^ (J - j)) + 2 * 2 ^ (J - j) =
-            2 * (k * 2 ^ (J - j) + 2 ^ (J - 1 - j) + 2 ^ (J - 1 - j)) by rw [hhalf]; ring]
-        exact sum_Ico_pairSwap_eq (k * 2 ^ (J - j) + 2 ^ (J - 1 - j)) (2 ^ (J - 1 - j)) x
-    rw [hdet]
-  · have hjeq : j = J := by omega
-    rw [hjeq]
-    have hdet : haarDetail (J + 1) J k (pairSwap x) = -haarDetail (J + 1) J k x := by
-      unfold haarDetail
-      have h1 : J + 1 - J = 1 := by omega
-      have h2 : J + 1 - 1 - J = 0 := by omega
-      rw [h1, h2]
-      simp only [pow_one, pow_zero, mul_comm k 2, Nat.Ico_succ_singleton, Finset.sum_singleton]
-      rw [pairSwap_pair_sub x k, smul_neg]
-    rw [hdet, norm_neg]
-
-/-- Negative control: a non-dyadic permutation (swapping indices `1` and `2` in `Fin 4`)
-destroys Haar detail energy at scale `j = 0`. -/
-theorem haar_detail_not_perm_invariant :
-    let x : ℕ → ℝ := fun i => if i = 0 ∨ i = 1 then 1 else 0
-    let x' : ℕ → ℝ := fun i => if i = 0 ∨ i = 2 then 1 else 0
-    ‖haarDetail 2 0 0 x‖ ^ 2 = 1 ∧
-    ‖haarDetail 2 0 0 x'‖ ^ 2 = 0 ∧
-    ‖haarDetail 2 0 0 x‖ ^ 2 ≠ ‖haarDetail 2 0 0 x'‖ ^ 2 := by
-  intro x x'
-  have h1 : ‖haarDetail 2 0 0 x‖ ^ 2 = 1 := by
-    unfold haarDetail
-    have ha : Finset.Ico 0 2 = {0, 1} := by decide
-    have hb : Finset.Ico 2 4 = {2, 3} := by decide
-    simp only [Nat.sub_zero, zero_mul, zero_add, Nat.reducePow, Nat.reduceSub, ha, hb,
-      Finset.sum_pair (by decide : (0 : ℕ) ≠ 1), Finset.sum_pair (by decide : (2 : ℕ) ≠ 3)]
-    simp [x]
-    norm_num
-  have h2 : ‖haarDetail 2 0 0 x'‖ ^ 2 = 0 := by
-    unfold haarDetail
-    have ha : Finset.Ico 0 2 = {0, 1} := by decide
-    have hb : Finset.Ico 2 4 = {2, 3} := by decide
-    simp only [Nat.sub_zero, zero_mul, zero_add, Nat.reducePow, Nat.reduceSub, ha, hb,
-      Finset.sum_pair (by decide : (0 : ℕ) ≠ 1), Finset.sum_pair (by decide : (2 : ℕ) ≠ 3)]
-    simp [x']
-  exact ⟨h1, h2, by linarith⟩
 
 /-! #### Level 1↔2: Bridge gauge group (`GL(d)^H ⋊ S_H`) & conformal-orthogonal subgroup -/
 
@@ -613,7 +523,338 @@ theorem bridge_expected_nsr_le {Ω : Type*} [Fintype Ω] {H D d : ℕ}
         unfold bridgeCoherence bridgeSubspaceGain
         field_simp [ne_of_gt hy, ne_of_gt hproj, ne_of_gt hiso]
 
-/-! ### 4. Level 0 — Gate Interface (`engram_gate_apply` Projective Key & Value 1-Lipschitz) -/
+/-! ### 5. Deterministic SVD-Column Parseval & Prefix Truncation (`CM-45`) -/
+
+/-- Squared Euclidean energy of column `c` of a real `D × d` matrix. -/
+def colEnergy {D d : ℕ} (A : Matrix (Fin D) (Fin d) ℝ) (c : Fin d) : ℝ :=
+  ∑ a : Fin D, (A a c) ^ 2
+
+theorem colEnergy_nonneg {D d : ℕ} (A : Matrix (Fin D) (Fin d) ℝ) (c : Fin d) :
+    0 ≤ colEnergy A c :=
+  Finset.sum_nonneg fun _ _ => sq_nonneg _
+
+theorem sum_colEnergy_eq_frobSq {D d : ℕ} (A : Matrix (Fin D) (Fin d) ℝ) :
+    ∑ c : Fin d, colEnergy A c = frobSq A := by
+  unfold colEnergy frobSq
+  exact Finset.sum_comm
+
+/-- **Deterministic orthogonal-column Parseval identity:** if the columns of `A`
+(for example `A = W_h * V_hᵀ = U_h * Σ_h`) are pairwise orthogonal, then
+`‖A e‖₂² = ∑_c ‖A_{:,c}‖₂² e_c²` holds **deterministically** for every error vector `e`
+(covering fixed pack-time dither and round-to-nearest realizations). -/
+theorem orthog_cols_l2Sq_mulVec {D d : ℕ} (A : Matrix (Fin D) (Fin d) ℝ) (e : Fin d → ℝ)
+    (hOrth : ∀ r s : Fin d, r ≠ s → ∑ a : Fin D, A a r * A a s = 0) :
+    l2Sq (A.mulVec e) = ∑ c : Fin d, colEnergy A c * (e c) ^ 2 := by
+  unfold l2Sq colEnergy
+  have hexp : ∀ a : Fin D, (A.mulVec e a) ^ 2 =
+      ∑ r : Fin d, ∑ s : Fin d, (A a r * A a s) * (e r * e s) := by
+    intro a
+    simp only [Matrix.mulVec, dotProduct, pow_two, Finset.sum_mul, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun r _ => Finset.sum_congr rfl fun s _ => by ring
+  simp_rw [hexp]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun r _ => ?_
+  rw [Finset.sum_comm, Finset.sum_eq_single r]
+  · rw [← Finset.sum_mul]
+    congr 1
+    · refine Finset.sum_congr rfl fun a _ => by ring
+    · ring
+  · intro s _ hsr
+    rw [← Finset.sum_mul, hOrth r s (Ne.symm hsr), zero_mul]
+  · intro hr; exact absurd (Finset.mem_univ r) hr
+
+/-- **Exact deterministic prefix-truncation error:** retaining coordinates `P` with
+error `e_prefix` and zeroing `Pᶜ` splits projected squared error exactly into prefix
+quantization error plus tail signal energy. -/
+theorem svd_prefix_truncation_exact {D d : ℕ}
+    (W : Matrix (Fin D) (Fin d) ℝ) (Q : Matrix (Fin d) (Fin d) ℝ)
+    (v_hat e_prefix : Fin d → ℝ) (P : Finset (Fin d))
+    (hOrth : ∀ r s : Fin d, r ≠ s → ∑ a : Fin D, (W * Qᵀ) a r * (W * Qᵀ) a s = 0) :
+    let v_tilde : Fin d → ℝ := fun c => if c ∈ P then v_hat c + e_prefix c else 0
+    l2Sq (W.mulVec (Qᵀ.mulVec (v_tilde - v_hat))) =
+      ∑ c ∈ P, colEnergy (W * Qᵀ) c * (e_prefix c) ^ 2 +
+      ∑ c ∈ Pᶜ, colEnergy (W * Qᵀ) c * (v_hat c) ^ 2 := by
+  intro v_tilde
+  rw [Matrix.mulVec_mulVec, orthog_cols_l2Sq_mulVec (W * Qᵀ) (v_tilde - v_hat) hOrth]
+  rw [← Finset.sum_add_sum_compl P (fun c => colEnergy (W * Qᵀ) c * ((v_tilde - v_hat) c) ^ 2)]
+  congr 1
+  · refine Finset.sum_congr rfl fun c hc => ?_
+    simp [Pi.sub_apply, v_tilde, hc]
+  · refine Finset.sum_congr rfl fun c hc => ?_
+    have hnot : c ∉ P := Finset.mem_compl.mp hc
+    simp [Pi.sub_apply, v_tilde, hnot]
+
+/-! ### 6. Per-Band Continuous Water-Filling Optimality (Weighted AM-GM, `CM-46`) -/
+
+private theorem four_rpow_eq_exp (x : ℝ) : (4 : ℝ) ^ x = Real.exp (Real.log 4 * x) :=
+  Real.rpow_def_of_pos (by norm_num : (0 : ℝ) < 4) x
+
+/-- Continuous per-band distortion model `∑_m n_m w_m 4^(-b_m)`. -/
+noncomputable def bandAllocMSE {M : ℕ} (n w b : Fin M → ℝ) : ℝ :=
+  ∑ m : Fin M, n m * w m * (4 : ℝ) ^ (-b m)
+
+/-- Width-weighted geometric mean of band distortion factors `w_m`. -/
+noncomputable def bandGeomMean {M : ℕ} (n w : Fin M → ℝ) : ℝ :=
+  ∏ m : Fin M, (w m) ^ (n m / ∑ k : Fin M, n k)
+
+/-- Width-weighted arithmetic mean of band distortion factors `w_m`. -/
+noncomputable def bandArithMean {M : ℕ} (n w : Fin M → ℝ) : ℝ :=
+  (∑ m : Fin M, n m * w m) / (∑ k : Fin M, n k)
+
+/-- Closed-form continuous water-filling bit allocation `b*_m = b̄ + log(w_m / G) / log 4`. -/
+noncomputable def bandOptBits {M : ℕ} (n w : Fin M → ℝ) (b_bar : ℝ) (m : Fin M) : ℝ :=
+  b_bar + Real.log (w m / bandGeomMean n w) / Real.log 4
+
+private theorem bandGeomMean_pos {M : ℕ} (n w : Fin M → ℝ) (hw : ∀ m, 0 < w m) :
+    0 < bandGeomMean n w :=
+  Finset.prod_pos fun m _ => Real.rpow_pos_of_pos (hw m) _
+
+/-- **Rate-distortion lower bound (weighted AM-GM):** for any bit allocation with
+weighted average `b̄`, distortion is at least `N · G · 4^(-b̄)`. -/
+theorem band_alloc_mse_lower_bound {M : ℕ} (n w b : Fin M → ℝ) (b_bar : ℝ)
+    (hn : ∀ m, 0 < n m) (hN : 0 < ∑ m : Fin M, n m) (hw : ∀ m, 0 < w m)
+    (hbudget : (∑ m : Fin M, n m * b m) / (∑ m : Fin M, n m) = b_bar) :
+    (∑ m : Fin M, n m) * bandGeomMean n w * (4 : ℝ) ^ (-b_bar) ≤ bandAllocMSE n w b := by
+  set N : ℝ := ∑ m : Fin M, n m with hN_def
+  have hwt_nn : ∀ m ∈ (Finset.univ : Finset (Fin M)), 0 ≤ n m / N :=
+    fun m _ => div_nonneg (le_of_lt (hn m)) (le_of_lt hN)
+  have hwt_sum : ∑ m : Fin M, n m / N = 1 := by
+    rw [← Finset.sum_div, ← hN_def, div_self (ne_of_gt hN)]
+  have hz_nn : ∀ m ∈ (Finset.univ : Finset (Fin M)), 0 ≤ w m * (4 : ℝ) ^ (-b m) :=
+    fun m _ => mul_nonneg (le_of_lt (hw m)) (le_of_lt (Real.rpow_pos_of_pos (by norm_num) _))
+  have hamgm := Real.geom_mean_le_arith_mean_weighted Finset.univ
+    (fun m => n m / N) (fun m => w m * (4 : ℝ) ^ (-b m)) hwt_nn hwt_sum hz_nn
+  have hlhs : ∏ m : Fin M, (w m * (4 : ℝ) ^ (-b m)) ^ (n m / N) =
+      bandGeomMean n w * (4 : ℝ) ^ (-b_bar) := by
+    calc ∏ m : Fin M, (w m * (4 : ℝ) ^ (-b m)) ^ (n m / N)
+        = ∏ m : Fin M, ((w m) ^ (n m / N) * ((4 : ℝ) ^ (-b m)) ^ (n m / N)) := by
+            refine Finset.prod_congr rfl fun m _ => ?_
+            exact Real.mul_rpow (le_of_lt (hw m)) (le_of_lt (Real.rpow_pos_of_pos (by norm_num) _))
+      _ = (∏ m : Fin M, (w m) ^ (n m / N)) * (∏ m : Fin M, ((4 : ℝ) ^ (-b m)) ^ (n m / N)) :=
+            Finset.prod_mul_distrib
+      _ = bandGeomMean n w * (∏ m : Fin M, Real.exp (Real.log 4 * (-(n m * b m / N)))) := by
+            unfold bandGeomMean
+            congr 1
+            refine Finset.prod_congr rfl fun m _ => ?_
+            rw [← Real.rpow_mul (by norm_num : (0 : ℝ) ≤ 4), four_rpow_eq_exp]
+            congr 1; ring
+      _ = bandGeomMean n w * Real.exp (∑ m : Fin M, Real.log 4 * (-(n m * b m / N))) := by
+            rw [← Real.exp_sum]
+      _ = bandGeomMean n w * (4 : ℝ) ^ (-b_bar) := by
+            rw [four_rpow_eq_exp]
+            congr 2
+            rw [← Finset.mul_sum, Finset.sum_neg_distrib, ← Finset.sum_div, hbudget]
+  have hrhs : ∑ m : Fin M, n m / N * (w m * (4 : ℝ) ^ (-b m)) = bandAllocMSE n w b / N := by
+    unfold bandAllocMSE
+    rw [Finset.sum_div]
+    refine Finset.sum_congr rfl fun m _ => by ring
+  rw [hlhs, hrhs, le_div_iff₀ hN] at hamgm
+  linarith
+
+theorem bandOptBits_budget {M : ℕ} (n w : Fin M → ℝ) (b_bar : ℝ)
+    (_hn : ∀ m, 0 < n m) (hN : 0 < ∑ m : Fin M, n m) (hw : ∀ m, 0 < w m) :
+    (∑ m : Fin M, n m * bandOptBits n w b_bar m) / (∑ m : Fin M, n m) = b_bar := by
+  set N : ℝ := ∑ m : Fin M, n m with hN_def
+  have hG_pos : 0 < bandGeomMean n w := bandGeomMean_pos n w hw
+  have hlogG : Real.log (bandGeomMean n w) = (∑ m : Fin M, n m * Real.log (w m)) / N := by
+    unfold bandGeomMean
+    rw [Real.log_prod (fun m _ => ne_of_gt (Real.rpow_pos_of_pos (hw m) _)), Finset.sum_div]
+    refine Finset.sum_congr rfl fun m _ => ?_
+    rw [Real.log_rpow (hw m)]
+    ring
+  have hzero : ∑ m : Fin M, n m * Real.log (w m / bandGeomMean n w) = 0 := by
+    have hsplit : ∀ m : Fin M, n m * Real.log (w m / bandGeomMean n w) =
+        n m * Real.log (w m) - n m * Real.log (bandGeomMean n w) := fun m => by
+      rw [Real.log_div (ne_of_gt (hw m)) (ne_of_gt hG_pos)]; ring
+    simp_rw [hsplit]
+    rw [Finset.sum_sub_distrib, ← Finset.sum_mul, ← hN_def, hlogG,
+      mul_div_cancel₀ _ (ne_of_gt hN), sub_self]
+  unfold bandOptBits
+  have hsum : ∑ m : Fin M, n m * (b_bar + Real.log (w m / bandGeomMean n w) / Real.log 4) =
+      N * b_bar + (∑ m : Fin M, n m * Real.log (w m / bandGeomMean n w)) / Real.log 4 := by
+    simp_rw [mul_add, ← mul_div_assoc]
+    rw [Finset.sum_add_distrib, ← Finset.sum_mul, ← Finset.sum_div]
+  rw [hsum, hzero, zero_div, add_zero, mul_div_cancel_left₀ _ (ne_of_gt hN)]
+
+theorem bandOptBits_equalizes_error {M : ℕ} (n w : Fin M → ℝ) (b_bar : ℝ)
+    (hw : ∀ m, 0 < w m) (m : Fin M) :
+    w m * (4 : ℝ) ^ (-bandOptBits n w b_bar m) = bandGeomMean n w * (4 : ℝ) ^ (-b_bar) := by
+  have hlog4 : Real.log 4 ≠ 0 := ne_of_gt (Real.log_pos (by norm_num : (1 : ℝ) < 4))
+  have hG_pos : 0 < bandGeomMean n w := bandGeomMean_pos n w hw
+  have hdiv_pos : 0 < w m / bandGeomMean n w := div_pos (hw m) hG_pos
+  unfold bandOptBits
+  rw [four_rpow_eq_exp, four_rpow_eq_exp]
+  have hexp : Real.log 4 * -(b_bar + Real.log (w m / bandGeomMean n w) / Real.log 4) =
+      Real.log 4 * -b_bar + (-Real.log (w m / bandGeomMean n w)) := by
+    field_simp [hlog4]; ring
+  rw [hexp, Real.exp_add, Real.exp_neg, Real.exp_log hdiv_pos]
+  field_simp [ne_of_gt (hw m), ne_of_gt hG_pos]
+
+theorem bandOptBits_achieves_lower_bound {M : ℕ} (n w : Fin M → ℝ) (b_bar : ℝ)
+    (hw : ∀ m, 0 < w m) :
+    bandAllocMSE n w (bandOptBits n w b_bar) =
+      (∑ m : Fin M, n m) * bandGeomMean n w * (4 : ℝ) ^ (-b_bar) := by
+  unfold bandAllocMSE
+  calc ∑ m : Fin M, n m * w m * (4 : ℝ) ^ (-bandOptBits n w b_bar m)
+      = ∑ m : Fin M, n m * (w m * (4 : ℝ) ^ (-bandOptBits n w b_bar m)) :=
+          Finset.sum_congr rfl fun _ _ => by ring
+    _ = ∑ m : Fin M, n m * (bandGeomMean n w * (4 : ℝ) ^ (-b_bar)) :=
+          Finset.sum_congr rfl fun m _ => by rw [bandOptBits_equalizes_error n w b_bar hw m]
+    _ = (∑ m : Fin M, n m) * (bandGeomMean n w * (4 : ℝ) ^ (-b_bar)) := by rw [← Finset.sum_mul]
+    _ = (∑ m : Fin M, n m) * bandGeomMean n w * (4 : ℝ) ^ (-b_bar) := by ring
+
+theorem band_alloc_gain_eq_am_div_gm {M : ℕ} (n w : Fin M → ℝ) (b_bar : ℝ)
+    (hN : 0 < ∑ m : Fin M, n m) (hw : ∀ m, 0 < w m) :
+    bandAllocMSE n w (fun _ => b_bar) / bandAllocMSE n w (bandOptBits n w b_bar) =
+      bandArithMean n w / bandGeomMean n w := by
+  rw [bandOptBits_achieves_lower_bound n w b_bar hw]
+  unfold bandAllocMSE bandArithMean
+  have hsum : ∑ m : Fin M, n m * w m * (4 : ℝ) ^ (-b_bar) =
+      (∑ m : Fin M, n m * w m) * (4 : ℝ) ^ (-b_bar) := by
+    rw [Finset.sum_mul]
+  rw [hsum]
+  have h4 : (4 : ℝ) ^ (-b_bar) ≠ 0 := ne_of_gt (Real.rpow_pos_of_pos (by norm_num) _)
+  have hG : bandGeomMean n w ≠ 0 := ne_of_gt (bandGeomMean_pos n w hw)
+  field_simp [ne_of_gt hN, h4, hG]
+
+theorem band_alloc_gain_ge_one {M : ℕ} (n w : Fin M → ℝ)
+    (hn : ∀ m, 0 < n m) (hN : 0 < ∑ m : Fin M, n m) (hw : ∀ m, 0 < w m) :
+    1 ≤ bandArithMean n w / bandGeomMean n w := by
+  have hlb := band_alloc_mse_lower_bound n w (fun _ => 0) 0 hn hN hw (by simp)
+  have hG_pos : 0 < bandGeomMean n w := bandGeomMean_pos n w hw
+  have hopt_pos : 0 < bandAllocMSE n w (bandOptBits n w 0) := by
+    rw [bandOptBits_achieves_lower_bound n w 0 hw]
+    exact mul_pos (mul_pos hN hG_pos) (Real.rpow_pos_of_pos (by norm_num) _)
+  have hratio : 1 ≤ bandAllocMSE n w (fun _ => 0) / bandAllocMSE n w (bandOptBits n w 0) := by
+    rw [le_div_iff₀ hopt_pos, one_mul, bandOptBits_achieves_lower_bound n w 0 hw]
+    exact hlb
+  rwa [band_alloc_gain_eq_am_div_gm n w 0 hN hw] at hratio
+
+theorem band_alloc_bits_saved {M : ℕ} (n w : Fin M → ℝ) (b_bar : ℝ)
+    (hn : ∀ m, 0 < n m) (hN : 0 < ∑ m : Fin M, n m) (hw : ∀ m, 0 < w m) :
+    bandAllocMSE n w (fun _ => b_bar + Real.log (bandArithMean n w / bandGeomMean n w) / Real.log 4) =
+      bandAllocMSE n w (bandOptBits n w b_bar) := by
+  have hlog4 : Real.log 4 ≠ 0 := ne_of_gt (Real.log_pos (by norm_num : (1 : ℝ) < 4))
+  have hG_pos : 0 < bandGeomMean n w := bandGeomMean_pos n w hw
+  have hA_pos : 0 < bandArithMean n w := by
+    unfold bandArithMean
+    exact div_pos (Finset.sum_pos (fun m _ => mul_pos (hn m) (hw m)) (by
+      by_contra h
+      have hempty : (Finset.univ : Finset (Fin M)) = ∅ := Finset.not_nonempty_iff_eq_empty.mp h
+      simp [hempty] at hN)) hN
+  have hratio_pos : 0 < bandArithMean n w / bandGeomMean n w := div_pos hA_pos hG_pos
+  rw [bandOptBits_achieves_lower_bound n w b_bar hw]
+  unfold bandAllocMSE
+  rw [← Finset.sum_mul, four_rpow_eq_exp, four_rpow_eq_exp]
+  have hexp : Real.log 4 * -(b_bar + Real.log (bandArithMean n w / bandGeomMean n w) / Real.log 4) =
+      Real.log 4 * -b_bar + (-Real.log (bandArithMean n w / bandGeomMean n w)) := by
+    field_simp [hlog4]; ring
+  rw [hexp, Real.exp_add, Real.exp_neg, Real.exp_log hratio_pos]
+  unfold bandArithMean
+  field_simp [ne_of_gt hN, ne_of_gt hG_pos, ne_of_gt (show 0 < ∑ m : Fin M, n m * w m by
+    have := mul_pos hA_pos hN; unfold bandArithMean at this
+    rwa [div_mul_cancel₀ _ (ne_of_gt hN)] at this)]
+
+/-! ### 7. Level-2b Spectral-Band Young-Subgroup Symmetry (`CM-47`) -/
+
+/-- Coordinate-level distortion under a band assignment `band : Fin d → Fin M`. -/
+noncomputable def coordBandMSE {d M : ℕ} (band : Fin d → Fin M)
+    (w : Fin d → ℝ) (b : Fin M → ℝ) : ℝ :=
+  ∑ c : Fin d, w c * (4 : ℝ) ^ (-b (band c))
+
+/-- **Young-subgroup symmetry (`∏_m S_{|B_m|}`):** permuting coordinates within
+each band leaves `coordBandMSE` identically invariant. -/
+theorem coordBandMSE_young_perm_invariant {d M : ℕ} (band : Fin d → Fin M)
+    (w : Fin d → ℝ) (b : Fin M → ℝ) (π : Equiv.Perm (Fin d))
+    (hband : ∀ c : Fin d, band (π c) = band c) :
+    coordBandMSE band (w ∘ π) b = coordBandMSE band w b := by
+  unfold coordBandMSE
+  calc ∑ c : Fin d, (w ∘ π) c * (4 : ℝ) ^ (-b (band c))
+      = ∑ c : Fin d, w (π c) * (4 : ℝ) ^ (-b (band (π c))) := by
+          refine Finset.sum_congr rfl fun c _ => ?_
+          simp [hband c]
+    _ = ∑ c : Fin d, w c * (4 : ℝ) ^ (-b (band c)) :=
+          Equiv.sum_comp π (fun c => w c * (4 : ℝ) ^ (-b (band c)))
+
+/-- **Cross-band swap negative control:** swapping a higher-weight coordinate into
+a lower-bitwidth band strictly increases `coordBandMSE`. -/
+theorem coordBandMSE_cross_band_swap_worse {d M : ℕ} (band : Fin d → Fin M)
+    (w : Fin d → ℝ) (b : Fin M → ℝ) {c₁ c₂ : Fin d}
+    (hw : w c₂ < w c₁) (hb : b (band c₂) < b (band c₁)) :
+    coordBandMSE band w b < coordBandMSE band (w ∘ Equiv.swap c₁ c₂) b := by
+  have hne : c₁ ≠ c₂ := fun h => by subst h; exact lt_irrefl _ hw
+  unfold coordBandMSE
+  have hdiff :
+      ∑ c : Fin d, (w ∘ Equiv.swap c₁ c₂) c * (4 : ℝ) ^ (-b (band c)) -
+      ∑ c : Fin d, w c * (4 : ℝ) ^ (-b (band c)) =
+      (w c₁ - w c₂) * ((4 : ℝ) ^ (-b (band c₂)) - (4 : ℝ) ^ (-b (band c₁))) := by
+    rw [← Finset.sum_sub_distrib]
+    have hrest : ∀ c : Fin d, c ∉ ({c₁, c₂} : Finset (Fin d)) →
+        (w ∘ Equiv.swap c₁ c₂) c * (4 : ℝ) ^ (-b (band c)) -
+        w c * (4 : ℝ) ^ (-b (band c)) = 0 := by
+      intro c hc
+      simp only [Finset.mem_insert, Finset.mem_singleton, not_or] at hc
+      simp [Equiv.swap_apply_of_ne_of_ne hc.1 hc.2]
+    rw [← Finset.sum_subset (Finset.subset_univ ({c₁, c₂} : Finset (Fin d)))
+      (fun c _ hc => hrest c hc), Finset.sum_pair hne]
+    simp [Equiv.swap_apply_left, Equiv.swap_apply_right]
+    ring
+  have hrpow : (4 : ℝ) ^ (-b (band c₁)) < (4 : ℝ) ^ (-b (band c₂)) :=
+    Real.rpow_lt_rpow_of_exponent_lt (by norm_num : (1 : ℝ) < 4) (neg_lt_neg hb)
+  have hpos : 0 < (w c₁ - w c₂) * ((4 : ℝ) ^ (-b (band c₂)) - (4 : ℝ) ^ (-b (band c₁))) :=
+    mul_pos (sub_pos.mpr hw) (sub_pos.mpr hrpow)
+  linarith
+
+/-! ### 8. Crest-Factor Inflation & Per-Band Scale Dominance (`CM-48`) -/
+
+/-- Maximum squared coordinate magnitude inside a nonempty band `s`. -/
+def bandMaxSq {d : ℕ} (s : Finset (Fin d)) (hs : s.Nonempty) (x : Fin d → ℝ) : ℝ :=
+  s.sup' hs (fun c => (x c) ^ 2)
+
+theorem bandMaxSq_mono {d : ℕ} {s t : Finset (Fin d)} (hs : s.Nonempty)
+    (hst : s ⊆ t) (x : Fin d → ℝ) :
+    bandMaxSq s hs x ≤ bandMaxSq t (hs.mono hst) x :=
+  Finset.sup'_mono (fun c => (x c) ^ 2) hst hs
+
+/-- At equal bit-width, per-band max-abs scaling never exceeds global max-abs scaling. -/
+theorem per_band_scale_mse_le_global {d M : ℕ} (B : Fin M → Finset (Fin d))
+    (hB : ∀ m, (B m).Nonempty) (hU : (Finset.univ : Finset (Fin d)).Nonempty)
+    (Λ : Fin M → ℝ) (hΛ : ∀ m, 0 ≤ Λ m) (x : Fin d → ℝ) :
+    ∑ m : Fin M, Λ m * bandMaxSq (B m) (hB m) x ≤
+      (∑ m : Fin M, Λ m) * bandMaxSq Finset.univ hU x := by
+  rw [Finset.sum_mul]
+  refine Finset.sum_le_sum fun m _ => ?_
+  exact mul_le_mul_of_nonneg_left (bandMaxSq_mono (hB m) (Finset.subset_univ _) x) (hΛ m)
+
+/-- Strict dominance when at least one positive-weight band has strictly smaller max-sq. -/
+theorem per_band_scale_mse_lt_global {d M : ℕ} (B : Fin M → Finset (Fin d))
+    (hB : ∀ m, (B m).Nonempty) (hU : (Finset.univ : Finset (Fin d)).Nonempty)
+    (Λ : Fin M → ℝ) (hΛ : ∀ m, 0 ≤ Λ m) (x : Fin d → ℝ)
+    (hstrict : ∃ m : Fin M, 0 < Λ m ∧ bandMaxSq (B m) (hB m) x < bandMaxSq Finset.univ hU x) :
+    ∑ m : Fin M, Λ m * bandMaxSq (B m) (hB m) x <
+      (∑ m : Fin M, Λ m) * bandMaxSq Finset.univ hU x := by
+  rw [Finset.sum_mul]
+  rcases hstrict with ⟨m0, hm0_pos, hm0_lt⟩
+  exact Finset.sum_lt_sum
+    (fun m _ => mul_le_mul_of_nonneg_left (bandMaxSq_mono (hB m) (Finset.subset_univ _) x) (hΛ m))
+    ⟨m0, Finset.mem_univ m0, mul_lt_mul_of_pos_left hm0_lt hm0_pos⟩
+
+/-- Worst-case crest-factor bounds: `max_c x_c² ≤ ‖x‖₂² ≤ d · max_c x_c²` (so an orthogonal
+basis rotation preserving `‖x‖₂²` can still inflate `max_c x_c²` by up to `d×`). -/
+theorem crest_factor_l2Sq_bounds {d : ℕ} (hU : (Finset.univ : Finset (Fin d)).Nonempty)
+    (x : Fin d → ℝ) :
+    bandMaxSq Finset.univ hU x ≤ l2Sq x ∧ l2Sq x ≤ (d : ℝ) * bandMaxSq Finset.univ hU x := by
+  unfold bandMaxSq l2Sq
+  constructor
+  · exact Finset.sup'_le hU _ fun c hc =>
+      Finset.single_le_sum (f := fun i : Fin d => (x i) ^ 2) (fun i _ => sq_nonneg _) hc
+  · calc ∑ i : Fin d, (x i) ^ 2
+        ≤ ∑ _i : Fin d, Finset.sup' Finset.univ hU (fun c => (x c) ^ 2) :=
+            Finset.sum_le_sum fun i hi => Finset.le_sup' (fun c => (x c) ^ 2) hi
+      _ = (d : ℝ) * Finset.sup' Finset.univ hU (fun c => (x c) ^ 2) := by
+            simp [Finset.sum_const, nsmul_eq_mul, Fintype.card_fin]
+
+/-! ### 9. Level 0 — Gate Interface (`engram_gate_apply` Projective Key & Value 1-Lipschitz) -/
 
 /-- Ideal (`eps = 0`) RMS-normalized weighted dot product matching `pleio/model.py:211-213`:
 `√D · (∑_i x_i w_i k_i) / (‖x‖₂ ‖k‖₂)`. -/
