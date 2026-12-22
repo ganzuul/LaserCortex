@@ -67,7 +67,8 @@ Kernel structure (LseKernel): `nextPow2_ge`, `hasColPad_iff`,
 `kernelLSE_uniform_eq`, `rowRangeAsBuilt_nonpow2`,
 `tileBranch_not_uniform_of_top_range`.
 
-Dithered tiles & Haar skyline (TileDither): `coherence_le_card`,
+Dithered tiles & Haar skyline (TileDither): `coherence_nonneg`,
+`coherence_le_card`,
 `coherence_orthogonal`, `coherence_aligned_equal`, `expected_nsr_le`,
 `chebyshev_nsr_tail`, `uncorrelated_fails_hoeffding`,
 `product_indep_isMartingaleDiff`, `pinelis_cosh_mgf_bound`,
@@ -174,6 +175,7 @@ should be treated as a regression against CLAIMS.
 #print axioms LaserCortex.ConditionalMemory.LseKernel.tileBranch_not_uniform_of_top_range
 
 -- TileDither
+#print axioms LaserCortex.ConditionalMemory.TileDither.coherence_nonneg
 #print axioms LaserCortex.ConditionalMemory.TileDither.coherence_le_card
 #print axioms LaserCortex.ConditionalMemory.TileDither.coherence_orthogonal
 #print axioms LaserCortex.ConditionalMemory.TileDither.coherence_aligned_equal
