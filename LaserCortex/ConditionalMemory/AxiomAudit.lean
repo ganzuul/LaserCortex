@@ -5,6 +5,7 @@ import LaserCortex.ConditionalMemory.PleAcid
 import LaserCortex.ConditionalMemory.PentagonatorExpert
 import LaserCortex.ConditionalMemory.LseKernel
 import LaserCortex.ConditionalMemory.TileDither
+import LaserCortex.ConditionalMemory.BridgeDither
 import LaserCortex.ConditionalMemory.SpectrumOrder
 import LaserCortex.ConditionalMemory.EngramReference
 import LaserCortex.ConditionalMemory.SinkhornMixer
@@ -84,6 +85,21 @@ Dithered tiles & Haar skyline (TileDither): `coherence_nonneg`,
 `sigmaDelta_haar_detail_expected_boundary`,
 `white_dither_haar_detail_expected`, `haar_skyline_crossover_interior`,
 `haar_skyline_crossover_boundary`.
+
+Bridge invariance groups & NSR (BridgeDither): `bridgeCoherence_nonneg`,
+`bridgeCoherence_le_heads`, `bridgeSubspaceGain_nonneg`,
+`coherence_perm_invariant`, `coherence_pos_scale_invariant`,
+`runCount_not_perm_invariant`, `haar_dc_pair_swap_invariant`,
+`haar_detail_energy_pair_swap_invariant`, `haar_detail_not_perm_invariant`,
+`l2Sq_orthog_mulVec`, `frobSq_mul_orthog`, `frobSq_orthog_mul`,
+`bridgeSum_gl_gauge_invariant`, `bridgeSum_head_perm_invariant`,
+`bridgeCoherence_head_perm_invariant`, `bridgeSubspaceGain_head_perm_invariant`,
+`bridge_conformal_orthog_invariance`, `bridge_output_orthog_invariance`,
+`bridge_kernel_annihilation`, `bridge_single_head_isotropic_mse`,
+`bridge_basis_diag_mse`, `bridge_expected_nsr_eq`, `bridge_expected_nsr_le`,
+`exactRmsDot_pos_scale_invariant`, `engram_gate_output_bound`,
+`realSigmoid_mem_Ioo`, `realSigmoid_lipschitz_quarter`,
+`signedSqrt_clamp_slope`.
 
 Any `sorryAx` in the output is a hard failure for reviewers; any axiom beyond
 the standard three (plus disclosed `native_decide` on the marked theorems)
@@ -207,3 +223,33 @@ should be treated as a regression against CLAIMS.
 #print axioms LaserCortex.ConditionalMemory.TileDither.white_dither_haar_detail_expected
 #print axioms LaserCortex.ConditionalMemory.TileDither.haar_skyline_crossover_interior
 #print axioms LaserCortex.ConditionalMemory.TileDither.haar_skyline_crossover_boundary
+
+-- BridgeDither
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bridgeCoherence_nonneg
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bridgeCoherence_le_heads
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bridgeSubspaceGain_nonneg
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.coherence_perm_invariant
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.coherence_pos_scale_invariant
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.runCount_not_perm_invariant
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.haar_dc_pair_swap_invariant
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.haar_detail_energy_pair_swap_invariant
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.haar_detail_not_perm_invariant
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.l2Sq_orthog_mulVec
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.frobSq_mul_orthog
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.frobSq_orthog_mul
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bridgeSum_gl_gauge_invariant
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bridgeSum_head_perm_invariant
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bridgeCoherence_head_perm_invariant
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bridgeSubspaceGain_head_perm_invariant
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bridge_conformal_orthog_invariance
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bridge_output_orthog_invariance
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bridge_kernel_annihilation
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bridge_single_head_isotropic_mse
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bridge_basis_diag_mse
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bridge_expected_nsr_eq
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.bridge_expected_nsr_le
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.exactRmsDot_pos_scale_invariant
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.engram_gate_output_bound
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.realSigmoid_mem_Ioo
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.realSigmoid_lipschitz_quarter
+#print axioms LaserCortex.ConditionalMemory.BridgeDither.signedSqrt_clamp_slope
