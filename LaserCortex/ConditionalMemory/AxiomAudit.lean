@@ -4,6 +4,7 @@ import LaserCortex.ConditionalMemory.YSystem
 import LaserCortex.ConditionalMemory.PleAcid
 import LaserCortex.ConditionalMemory.PentagonatorExpert
 import LaserCortex.ConditionalMemory.LseKernel
+import LaserCortex.ConditionalMemory.TileDither
 import LaserCortex.ConditionalMemory.SpectrumOrder
 import LaserCortex.ConditionalMemory.EngramReference
 import LaserCortex.ConditionalMemory.SinkhornMixer
@@ -65,6 +66,23 @@ Kernel structure (LseKernel): `nextPow2_ge`, `hasColPad_iff`,
 `kernelLSE_full_eq_lseFin`, `kernelLSE_max_eq_rowMax`,
 `kernelLSE_uniform_eq`, `rowRangeAsBuilt_nonpow2`,
 `tileBranch_not_uniform_of_top_range`.
+
+Dithered tiles & Haar skyline (TileDither): `coherence_le_card`,
+`coherence_orthogonal`, `coherence_aligned_equal`, `expected_nsr_le`,
+`chebyshev_nsr_tail`, `uncorrelated_fails_hoeffding`,
+`product_indep_isMartingaleDiff`, `pinelis_cosh_mgf_bound`,
+`pinelis_hilbert_hoeffding_raw`, `pinelis_tile_dither_hoeffding`,
+`tile_dither_hoeffding_8`, `min_bitwidth_sufficient`,
+`doubling_coherence_saves_half_bit`, `quadratic_premature_nonlinearity_bias`,
+`strong_convex_premature_nonlinearity_bias`, `sigmaDelta_full_block_sum`,
+`sigmaDelta_full_block_bound`, `sigmaDelta_relative_decay`,
+`sigmaDelta_fragmentation_bound`, `sigmaDelta_fragmentation_bound_zero_mem`,
+`sigmaDelta_abel_weighted_bound`, `sigmaDelta_alternating_weights_blowup`,
+`coherence_eq_haar_dc`, `haar_parseval`, `sigmaDelta_haar_dc`,
+`sigmaDelta_haar_detail`, `sigmaDelta_haar_detail_expected_interior`,
+`sigmaDelta_haar_detail_expected_boundary`,
+`white_dither_haar_detail_expected`, `haar_skyline_crossover_interior`,
+`haar_skyline_crossover_boundary`.
 
 Any `sorryAx` in the output is a hard failure for reviewers; any axiom beyond
 the standard three (plus disclosed `native_decide` on the marked theorems)
@@ -154,3 +172,36 @@ should be treated as a regression against CLAIMS.
 #print axioms LaserCortex.ConditionalMemory.LseKernel.kernelLSE_uniform_eq
 #print axioms LaserCortex.ConditionalMemory.LseKernel.rowRangeAsBuilt_nonpow2
 #print axioms LaserCortex.ConditionalMemory.LseKernel.tileBranch_not_uniform_of_top_range
+
+-- TileDither
+#print axioms LaserCortex.ConditionalMemory.TileDither.coherence_le_card
+#print axioms LaserCortex.ConditionalMemory.TileDither.coherence_orthogonal
+#print axioms LaserCortex.ConditionalMemory.TileDither.coherence_aligned_equal
+#print axioms LaserCortex.ConditionalMemory.TileDither.expected_nsr_le
+#print axioms LaserCortex.ConditionalMemory.TileDither.chebyshev_nsr_tail
+#print axioms LaserCortex.ConditionalMemory.TileDither.uncorrelated_fails_hoeffding
+#print axioms LaserCortex.ConditionalMemory.TileDither.product_indep_isMartingaleDiff
+#print axioms LaserCortex.ConditionalMemory.TileDither.pinelis_cosh_mgf_bound
+#print axioms LaserCortex.ConditionalMemory.TileDither.pinelis_hilbert_hoeffding_raw
+#print axioms LaserCortex.ConditionalMemory.TileDither.pinelis_tile_dither_hoeffding
+#print axioms LaserCortex.ConditionalMemory.TileDither.tile_dither_hoeffding_8
+#print axioms LaserCortex.ConditionalMemory.TileDither.min_bitwidth_sufficient
+#print axioms LaserCortex.ConditionalMemory.TileDither.doubling_coherence_saves_half_bit
+#print axioms LaserCortex.ConditionalMemory.TileDither.quadratic_premature_nonlinearity_bias
+#print axioms LaserCortex.ConditionalMemory.TileDither.strong_convex_premature_nonlinearity_bias
+#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_full_block_sum
+#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_full_block_bound
+#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_relative_decay
+#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_fragmentation_bound
+#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_fragmentation_bound_zero_mem
+#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_abel_weighted_bound
+#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_alternating_weights_blowup
+#print axioms LaserCortex.ConditionalMemory.TileDither.coherence_eq_haar_dc
+#print axioms LaserCortex.ConditionalMemory.TileDither.haar_parseval
+#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_haar_dc
+#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_haar_detail
+#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_haar_detail_expected_interior
+#print axioms LaserCortex.ConditionalMemory.TileDither.sigmaDelta_haar_detail_expected_boundary
+#print axioms LaserCortex.ConditionalMemory.TileDither.white_dither_haar_detail_expected
+#print axioms LaserCortex.ConditionalMemory.TileDither.haar_skyline_crossover_interior
+#print axioms LaserCortex.ConditionalMemory.TileDither.haar_skyline_crossover_boundary
