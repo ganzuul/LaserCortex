@@ -6,6 +6,7 @@ import LaserCortex.ConditionalMemory.PentagonatorExpert
 import LaserCortex.ConditionalMemory.LseKernel
 import LaserCortex.ConditionalMemory.TileDither
 import LaserCortex.ConditionalMemory.BridgeDither
+import LaserCortex.ConditionalMemory.FirewallDominance
 import LaserCortex.ConditionalMemory.SpectrumOrder
 import LaserCortex.ConditionalMemory.EngramReference
 import LaserCortex.ConditionalMemory.SinkhornMixer
@@ -103,6 +104,26 @@ Bridge invariance groups, NSR & spectral bit allocation (BridgeDither):
 `exactRmsDot_pos_scale_invariant`, `engram_gate_output_bound`,
 `realSigmoid_mem_Ioo`, `realSigmoid_lipschitz_quarter`,
 `signedSqrt_clamp_slope`.
+
+Safety firewall, split-conformal & Channel I-Diff envelopes (FirewallDominance):
+`tombstone_monotone`, `tombstone_finalize_sticky`,
+`slot_lower_tier_overridden`, `same_claim_top_tier_not_conflict`,
+`missing_slot_not_overridden`, `finalizeStamp_union_comm`,
+`finalizeStamp_union_assoc`, `finalizeStamp_union_idem`,
+`scopeJoin_assoc`, `scopeJoin_comm`, `scopeJoin_idem`,
+`scopeStateOf_union`, `resolveScoped_drops_nonlive`,
+`firewall_no_tombstone_leakage`, `top_tier_conflict_annihilates_active`,
+`higher_active_dominates_conflict`, `empty_scope_conflict_never_dominated`,
+`verdict_partition`, `abstention_zero_injection`,
+`lower_tier_active_not_annihilated_by_dominated_conflict`,
+`conformal_fpr_le_alpha`, `conformal_coverage_ge`,
+`conformal_fpr_exact_injective`, `conformal_coverage_upper_injective`,
+`conformal_min_needed_iff`, `conformal_underpowered_never_accepts`,
+`conformal_perm_fpr_eq_index_fpr`, `semDispersion_eq_centroid`,
+`semDispersion_eq_pairwise_sq`, `semDispersion_bounds`,
+`semDispersion_eq_zero_iff`, `top1_margin_preserved`,
+`discrete_gronwall_euler`, `euler_ode_exp_bound`,
+`simplex_norm_bound`, `simplex_linear_kernel_preserved`.
 
 Any `sorryAx` in the output is a hard failure for reviewers; any axiom beyond
 the standard three (plus disclosed `native_decide` on the marked theorems)
@@ -261,3 +282,41 @@ should be treated as a regression against CLAIMS.
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.realSigmoid_mem_Ioo
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.realSigmoid_lipschitz_quarter
 #print axioms LaserCortex.ConditionalMemory.BridgeDither.signedSqrt_clamp_slope
+
+-- FirewallDominance
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.tombstone_monotone
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.tombstone_finalize_sticky
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.slot_lower_tier_overridden
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.same_claim_top_tier_not_conflict
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.missing_slot_not_overridden
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.finalizeStamp_union_comm
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.finalizeStamp_union_assoc
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.finalizeStamp_union_idem
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.scopeJoin_assoc
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.scopeJoin_comm
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.scopeJoin_idem
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.scopeStateOf_union
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.resolveScoped_drops_nonlive
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.firewall_no_tombstone_leakage
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.top_tier_conflict_annihilates_active
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.higher_active_dominates_conflict
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.empty_scope_conflict_never_dominated
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.verdict_partition
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.abstention_zero_injection
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.lower_tier_active_not_annihilated_by_dominated_conflict
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.conformal_fpr_le_alpha
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.conformal_coverage_ge
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.conformal_fpr_exact_injective
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.conformal_coverage_upper_injective
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.conformal_min_needed_iff
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.conformal_underpowered_never_accepts
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.conformal_perm_fpr_eq_index_fpr
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.semDispersion_eq_centroid
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.semDispersion_eq_pairwise_sq
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.semDispersion_bounds
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.semDispersion_eq_zero_iff
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.top1_margin_preserved
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.discrete_gronwall_euler
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.euler_ode_exp_bound
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.simplex_norm_bound
+#print axioms LaserCortex.ConditionalMemory.FirewallDominance.simplex_linear_kernel_preserved
