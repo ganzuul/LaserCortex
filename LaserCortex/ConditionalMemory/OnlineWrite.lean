@@ -46,11 +46,10 @@ sorries and zero compiler-trust axioms (standard three axioms only:
   `hedge_regret_optimal_eta` hold for ALL `η > 0` on fixed stream sets with
   `min_weight = 0`. `hedge_min_weight_simplex` bounds *one-step* mix overhead
   `≤ N μ`; coupled multi-step `min_weight > 0` feedback (Fixed-Share dynamics),
-  dynamic `register_stream` mid-run (including the runtime `n * min_weight > 1`
-  edge case), FP64 `total <= 0.0` reset fallback, and `_t0_source_weights`
-  clamping remain outside this module.
-- **§4 (`CM-61`, `ReflexCircuitBreaker`):** `method="higher"` hits the upper
-  envelope `α + (1 - 2α)/(n + 1)` whenever `α(n - 1) ∈ ℤ` at *arbitrarily large*
+  dynamic `register_stream` mid-run, FP64 `total <= 0.0` reset fallback, and
+  `_t0_source_weights` clamping remain outside this module.
+- **§4 (`CM-61`, `ReflexCircuitBreaker`):** `method="higher"` can attain the upper
+  envelope `α + (1 - 2α)/(n + 1)` (for distinct scores) whenever `α(n - 1) ∈ ℤ` at *arbitrarily large*
   `n` (e.g., `α = 0.05, n = 21 → 2/22`, `n = 101 → 6/102`), contrasting with
   fail-closed `FirewallDominance.conformal_fpr_le_alpha`. Certifies *per-sample*
   FPR only: `ReflexCircuitBreaker.evaluate` (`adaptive.py:484`) triggers on
@@ -276,7 +275,7 @@ theorem writer_orthog_decomp_norm_minimal {D d : ℕ}
         (fun j _ => sq_nonneg _) (Finset.mem_univ i))
   linarith
 
-/-- Row-space corollary witnessing `ker(W)^⊥ = range(Wᵀ)`. -/
+/-- Row-space corollary witnessing `range(Wᵀ) ⊆ ker(W)^⊥`. -/
 theorem writer_rowspace_norm_minimal {D d : ℕ}
     (W : Matrix (Fin D) (Fin d) ℝ) (u : Fin D → ℝ) (v_ker : Fin d → ℝ)
     (hker : W.mulVec v_ker = 0) :

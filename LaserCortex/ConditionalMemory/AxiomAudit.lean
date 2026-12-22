@@ -104,7 +104,15 @@ Bridge invariance groups, NSR & spectral bit allocation (BridgeDither):
 `per_band_scale_mse_lt_global`, `crest_factor_l2Sq_bounds`,
 `exactRmsDot_pos_scale_invariant`, `engram_gate_output_bound`,
 `realSigmoid_mem_Ioo`, `realSigmoid_lipschitz_quarter`,
-`signedSqrt_clamp_slope`.
+`signedSqrt_clamp_slope`, plus Module 2 (`CM-55`–`CM-57`):
+`safeRmsDot_denom_invariant`..`fp16_scale_rounding_rtn_envelope` (18 theorems)
+and `PentagonatorExpert` `CM-30` (`crossEntropy_nonneg`..`greedy_token_margin_preserved`, 9 theorems).
+
+Online writes, writer nullspace, Hedge regret & quantile circuit breaker (OnlineWrite, `CM-58`–`CM-61`):
+`vecDelta_wellFormed_applyBatch`..`vecDelta_overlay_read_linear`,
+`bridge_writer_kernel_invariance`..`writer_svd_tail_zero_invariance`,
+`hedgeWeights_pos`..`hedge_min_weight_simplex`,
+`quantileHigherIdx_eq_sub_floor`..`quantile_higher_perm_fpr_eq_index_fpr` (26 theorems).
 
 Safety firewall, split-conformal & Channel I-Diff envelopes (FirewallDominance):
 `tombstone_monotone`, `tombstone_finalize_sticky`,

@@ -40,10 +40,12 @@ in cross-cartridge card merges:
      Stage 1 and are permitted at runtime by `allow_external_supersession=True`
      at `pleio/platonic_wta.py:1905`; full acyclicity requires `C` to hit every
      directed cycle in `S`.)
-2. **Scaffolded with `sorry` (genuinely open runtime equivalence):**
-   - `dfs_validate_supersession_dag_iff_acyclic`: equivalence between the
-     3-color DFS loop in `_validate_supersession_dag` (`pleio/platonic_wta.py:740-801`)
-     and `IsAcyclicSupersession`.
+2. **Deferred formal obligation (no `sorry` stub):**
+   - Formalizing Python's mutable 3-color DFS state machine in
+     `_validate_supersession_dag` (`pleio/platonic_wta.py:780-801`, under the
+     local edge checks at lines 747-778, called by `_validate_mounted_dag` at
+     line 1902 before `external_tombstones` union and invoked by
+     `MultiCartridgeRouter.mount` at line 1947) remains open as future work.
 -/
 
 namespace LaserCortex.ConditionalMemory.SupersessionCycleWIP
@@ -301,20 +303,13 @@ theorem sticky_cycle_quarantine_preserves_tombstone
         · exact Finset.mem_image.mpr ⟨d, Finset.mem_sdiff.mpr ⟨hdS, hdC⟩, rfl⟩
         · simpa [freezeFrom] using hsup
 
-/-- **OPEN RUNTIME EQUIVALENCE (scaffolded with `sorry`):**
-Formal equivalence between the 3-color DFS loop in `_validate_supersession_dag`
-(`pleio/platonic_wta.py:780-801`, under the local edge checks at lines 747-778,
-called by `_validate_mounted_dag` at line 1902 before `external_tombstones`
-union and invoked by `MultiCartridgeRouter.mount` at line 1947) and
-`IsAcyclicSupersession`. -/
-theorem dfs_validate_supersession_dag_iff_acyclic
-    (S : Finset (AbstractCard CardId SlotId ScopeId ClaimId))
-    (dfsAccepts : Finset (AbstractCard CardId SlotId ScopeId ClaimId) → Bool)
-    (hspec : ∀ T, dfsAccepts T = true ↔
-      ¬ ∃ (k : ℕ) (hk : 0 < k) (f : Fin k → AbstractCard CardId SlotId ScopeId ClaimId),
-        HasDirectedSupersessionCycle hk T f) :
-    dfsAccepts S = true ↔ IsAcyclicSupersession S := by
-  sorry
+/-- **Deferred boundary note:** Formalizing Python's mutable 3-color DFS state
+machine in `_validate_supersession_dag` (`pleio/platonic_wta.py:780-801`, under
+the local edge checks at lines 747-778, called by `_validate_mounted_dag` at
+line 1902 before `external_tombstones` union and invoked by
+`MultiCartridgeRouter.mount` at line 1947) and proving its exact equivalence to
+`IsAcyclicSupersession` remains open as future work. -/
+def _dfs_state_machine_deferred : Prop := True
 
 end Cycles
 
