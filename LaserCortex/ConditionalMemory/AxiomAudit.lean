@@ -8,6 +8,7 @@ import LaserCortex.ConditionalMemory.TileDither
 import LaserCortex.ConditionalMemory.BridgeDither
 import LaserCortex.ConditionalMemory.FirewallDominance
 import LaserCortex.ConditionalMemory.OnlineWrite
+import LaserCortex.ConditionalMemory.GoalAlignment
 import LaserCortex.ConditionalMemory.SpectrumOrder
 import LaserCortex.ConditionalMemory.EngramReference
 import LaserCortex.ConditionalMemory.SinkhornMixer
@@ -386,3 +387,28 @@ should be treated as a regression against CLAIMS.
 #print axioms LaserCortex.ConditionalMemory.OnlineWrite.quantile_higher_insample_fpr_le
 #print axioms LaserCortex.ConditionalMemory.OnlineWrite.quantile_higher_exchangeable_fpr_bound
 #print axioms LaserCortex.ConditionalMemory.OnlineWrite.quantile_higher_perm_fpr_eq_index_fpr
+
+-- GoalAlignment (CM-62)
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.obstruction_join_assoc
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.obstruction_join_comm
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.obstruction_join_idem
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.obstruction_join_exactSymmetry_id
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.obstruction_join_seamAlert_iff
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.blast_join_assoc
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.blast_join_comm
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.blast_join_idem
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.blast_join_zero_id
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.deduction_nonneg
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.headroom_nonneg
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.deduction_eq_zero_iff_pass
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.deduction_monotone_atLeast
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.deduction_monotone_atMost
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.deduction_mul_headroom_eq_zero
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.veto_dominates_scorecard
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.gate_deficit_prevents_pass
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.pass_iff_all_active_zero_deduction
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.track_only_preserves_verdict
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.scorecard_append_blocked
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.cm50_implies_inv_zero_stale
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.cm51_implies_conformal_fpr_gate
+#print axioms LaserCortex.ConditionalMemory.GoalAlignment.cm30_implies_greedy_stability_gate
