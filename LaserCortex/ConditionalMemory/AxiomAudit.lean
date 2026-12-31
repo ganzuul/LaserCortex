@@ -10,6 +10,7 @@ import LaserCortex.ConditionalMemory.FirewallDominance
 import LaserCortex.ConditionalMemory.OnlineWrite
 import LaserCortex.ConditionalMemory.GoalAlignment
 import LaserCortex.ConditionalMemory.DecisionTableAddressing
+import LaserCortex.ConditionalMemory.AddressingBounds
 import LaserCortex.ConditionalMemory.SpectrumOrder
 import LaserCortex.ConditionalMemory.EngramReference
 import LaserCortex.ConditionalMemory.SinkhornMixer
@@ -441,3 +442,23 @@ should be treated as a regression against CLAIMS.
 #print axioms LaserCortex.ConditionalMemory.GoalAlignment.cm50_implies_inv_zero_stale
 #print axioms LaserCortex.ConditionalMemory.GoalAlignment.cm51_implies_conformal_fpr_gate
 #print axioms LaserCortex.ConditionalMemory.GoalAlignment.cm30_implies_greedy_stability_gate
+
+-- AddressingBounds (CM-68..CM-70)
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.shrinkage_error_sq_decomp
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.shrinkage_risk_lower_bound
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.shrinkage_risk_no_blowup_ceiling
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.shrinkage_excess_risk_eq
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.shrinkage_optimal_lambda_beats_both
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.shrinkage_safe_dominance_window
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.shrinkage_neff_rescaling
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.partition_mse_decomp_ref
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.partition_anova_centered
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.partition_anova_bounds
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.partition_energy_decomp_zero
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.partition_refinement_withinMSE_le
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.feature_orthog_residual_lower_bound
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.reselect_exact_under_strict_gap
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.reselect_eps_tie_torque_bound
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.reselect_exact_tie_zero_torque
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.middle_channel_reselect_bridge
+#print axioms LaserCortex.ConditionalMemory.AddressingBounds.reselect_tie_swap_zero_torque_pos_heat_witness
